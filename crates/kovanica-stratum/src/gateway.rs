@@ -1499,6 +1499,7 @@ impl StratumGateway {
                     }
                 }),
             )
+            .layer(tower::limit::ConcurrencyLimitLayer::new(16))
     }
 
     /// Serve `/metrics`, `/health`, and `/workers` on the given bound TCP listener.
