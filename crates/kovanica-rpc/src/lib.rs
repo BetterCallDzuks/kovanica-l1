@@ -1413,28 +1413,6 @@ async fn shutdown_signal() {
     info!("Shutdown signal received, stopping server...");
 }
 
-/// Contract entry points over RPC are not wired to the node yet.
-///
-/// This used to return a placeholder *success*, so `htlc_*`, `vault_*`,
-/// `multisig_*` and `token_*` calls answered `ok: true` (or a fake id)
-/// without doing anything. They now fail explicitly with
-/// [`RpcError::NotImplemented`] until a real `ContractHost` backed by the
-/// node's storage is connected (contract transactions should go through
-/// `kovanica_sendRawTransaction` instead).
-async fn execute_contract_call(
-    entry: &str,
-    _contract: [u8; 32],
-    _caller: [u8; 32],
-    _height: u64,
-    _timestamp: u64,
-    _args: &[u8],
-) -> Result<Vec<u8>, RpcError> {
-    Err(RpcError::NotImplemented(format!(
-        "{entry}: contract calls over RPC are not wired to the node; submit a signed \
-         transaction with kovanica_sendRawTransaction"
-    )))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1667,8 +1645,20 @@ mod tests {
         let zero = format!("{:?}", [0u8; 32]);
         let id: Value = serde_json::from_str(&zero).unwrap();
         let cases = [
+            ("htlc_create", json!({})),
             ("htlc_claim", json!({"id": id, "preimage": []})),
             ("htlc_refund", json!({"id": id})),
+            ("vault_create", json!({})),
+            ("vault_claim", json!({"id": id})),
+            ("vault_cancel", json!({"id": id})),
+            ("multisig_create", json!({})),
+            ("multisig_propose", json!({})),
+            ("multisig_confirm", json!({})),
+            ("multisig_execute", json!({})),
+            ("token_create", json!({})),
+            ("token_transfer", json!({})),
+            ("token_mint", json!({})),
+            ("token_burn", json!({})),
             ("token_balance", json!({"address": id})),
         ];
         for (method, params) in cases {
@@ -1678,20 +1668,8 @@ mod tests {
                 "{method} must not succeed: {body}"
             );
             let code = body["error"]["code"].as_i64().unwrap();
-            assert!(
-                code == -32004 || code == -32602,
-                "{method}: unexpected code {code}: {body}"
-            );
+            assert_eq!(code, -32004, "{method}: unexpected code {code}: {body}");
         }
-        // A well-formed htlc_claim specifically hits NotImplemented.
-        let (_, body) = call(
-            server.router(),
-            "htlc_claim",
-            json!({"id": id, "preimage": [1, 2]}),
-            None,
-        )
-        .await;
-        assert_eq!(body["error"]["code"], -32004, "{body}");
     }
 
     #[tokio::test]

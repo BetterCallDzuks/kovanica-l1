@@ -1,10 +1,17 @@
 //! RPC method definitions and handlers for Kovanica contract entry points.
 
-use crate::{execute_contract_call, RpcError, RpcState};
+use crate::{RpcError, RpcState};
 use kovanica_common::{Address, Amount, Hash, Timestamp};
 use kovanica_vault::VestingSchedule;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
+
+fn contract_needs_signature(entry: &str) -> RpcError {
+    RpcError::NotImplemented(format!(
+        "{entry}: contract calls over RPC are not wired to the node; submit a signed \
+         transaction with kovanica_sendRawTransaction"
+    ))
+}
 
 // ============================================================================
 // HTLC Methods
@@ -44,25 +51,16 @@ pub struct HtlcRefundResult {
     pub ok: bool,
 }
 
-pub async fn handle_htlc_create(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: HtlcCreateParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("htlc_create: {}", e)))?;
-    execute_contract_call("htlc_create", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({}))
+pub async fn handle_htlc_create(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("htlc_create"))
 }
 
-pub async fn handle_htlc_claim(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: HtlcClaimParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("htlc_claim: {}", e)))?;
-    execute_contract_call("htlc_claim", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({ "ok": true }))
+pub async fn handle_htlc_claim(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("htlc_claim"))
 }
 
-pub async fn handle_htlc_refund(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: HtlcRefundParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("htlc_refund: {}", e)))?;
-    execute_contract_call("htlc_refund", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({ "ok": true }))
+pub async fn handle_htlc_refund(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("htlc_refund"))
 }
 
 // ============================================================================
@@ -101,25 +99,16 @@ pub struct VaultCancelResult {
     pub ok: bool,
 }
 
-pub async fn handle_vault_create(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: VaultCreateParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("vault_create: {}", e)))?;
-    execute_contract_call("vault_create", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({}))
+pub async fn handle_vault_create(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("vault_create"))
 }
 
-pub async fn handle_vault_claim(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: VaultClaimParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("vault_claim: {}", e)))?;
-    execute_contract_call("vault_claim", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({}))
+pub async fn handle_vault_claim(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("vault_claim"))
 }
 
-pub async fn handle_vault_cancel(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: VaultCancelParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("vault_cancel: {}", e)))?;
-    execute_contract_call("vault_cancel", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({ "ok": true }))
+pub async fn handle_vault_cancel(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("vault_cancel"))
 }
 
 // ============================================================================
@@ -172,32 +161,20 @@ pub struct MultisigExecuteResult {
     pub ok: bool,
 }
 
-pub async fn handle_multisig_create(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: MultisigCreateParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("multisig_create: {}", e)))?;
-    execute_contract_call("multisig_create", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({}))
+pub async fn handle_multisig_create(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("multisig_create"))
 }
 
-pub async fn handle_multisig_propose(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: MultisigProposeParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("multisig_propose: {}", e)))?;
-    execute_contract_call("multisig_propose", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({}))
+pub async fn handle_multisig_propose(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("multisig_propose"))
 }
 
-pub async fn handle_multisig_confirm(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: MultisigConfirmParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("multisig_confirm: {}", e)))?;
-    execute_contract_call("multisig_confirm", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({ "ok": true }))
+pub async fn handle_multisig_confirm(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("multisig_confirm"))
 }
 
-pub async fn handle_multisig_execute(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: MultisigExecuteParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("multisig_execute: {}", e)))?;
-    execute_contract_call("multisig_execute", [0u8; 32], [0u8; 32], 0, 0, &[]).await?;
-    Ok(json!({ "ok": true }))
+pub async fn handle_multisig_execute(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
+    Err(contract_needs_signature("multisig_execute"))
 }
 
 // ============================================================================
@@ -273,44 +250,29 @@ fn token_needs_signature(method: &str, cli: &str) -> RpcError {
     ))
 }
 
-pub async fn handle_token_create(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: TokenCreateParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("token_create: {}", e)))?;
-
+pub async fn handle_token_create(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
     Err(token_needs_signature(
         "token_create",
         "kovanica token create",
     ))
 }
 
-pub async fn handle_token_transfer(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: TokenTransferParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("token_transfer: {}", e)))?;
-
+pub async fn handle_token_transfer(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
     Err(token_needs_signature(
         "token_transfer",
         "kovanica token transfer",
     ))
 }
 
-pub async fn handle_token_mint(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: TokenMintParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("token_mint: {}", e)))?;
-
+pub async fn handle_token_mint(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
     Err(token_needs_signature("token_mint", "kovanica token mint"))
 }
 
-pub async fn handle_token_burn(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: TokenBurnParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("token_burn: {}", e)))?;
-
+pub async fn handle_token_burn(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
     Err(token_needs_signature("token_burn", "kovanica token burn"))
 }
 
-pub async fn handle_token_balance(params: Value, _state: RpcState) -> Result<Value, RpcError> {
-    let _p: TokenBalanceParams = serde_json::from_value(params)
-        .map_err(|e| RpcError::InvalidParams(format!("token_balance: {}", e)))?;
-
+pub async fn handle_token_balance(_params: Value, _state: RpcState) -> Result<Value, RpcError> {
     // A read, but scoped by contract address rather than by holder: the shape
     // this handler advertises cannot answer it. The CLI reads the contract's
     // state slot directly, which needs no node upgrade.
