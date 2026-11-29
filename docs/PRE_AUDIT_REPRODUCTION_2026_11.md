@@ -2,7 +2,7 @@
 
 **Verification Date:** 2026-11-25 (UTC)  
 **Repository:** `BetterCallDzuks/kovanica-l1`  
-**Verified Commit:** `9391ae805a31ea9625510a4b82bf94ab6d579fc0` (`9391ae8`)  
+**Verified Commit:** `7889fdffc12e241874e9b44dd3211913fa672fdb` (`7889fdf`)  
 **Related Documents:** [`AGENT-RULES.md`](AGENT-RULES.md), [`INTERNAL_PRE_AUDIT_2026_11.md`](INTERNAL_PRE_AUDIT_2026_11.md), [`AUDIT-SCOPE.md`](AUDIT-SCOPE.md), [`MAINNET-FREEZE-CHECKLIST.md`](MAINNET-FREEZE-CHECKLIST.md)
 
 ---

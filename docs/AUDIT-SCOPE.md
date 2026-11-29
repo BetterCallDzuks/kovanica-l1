@@ -4,7 +4,7 @@
 **Date:** 2026-11-27  
 **Codebase:** `kovanica` (Hybrid PoW + GHOSTDAG, account-based, Wasmi execution)  
 **Repository:** `https://github.com/BetterCallDzuks/kovanica-l1`  
-**Pinned Commit (`main`):** `80eec39` (Waves A–D, Balanced Fixed Fees, KVP-106 RWA, Multi-Chain Bridge, real `p256` 0.14 & `fips204` ML-DSA-65, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId)  
+**Pinned Commit (`main`):** `7889fdf` (Waves A–D, Balanced Fixed Fees, KVP-106 RWA, Multi-Chain Bridge, real `p256` 0.14 & `fips204` ML-DSA-65, full P0/P1/P2/P3 security hardening suite, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId)  
 **License:** GPL-3.0-or-later  
 **Native Coin:** **KVNC** (9 decimals; `ONE_KVNC = 10^9`)  
 
@@ -174,7 +174,7 @@ $$\text{TOTAL\_SUPPLY} = \text{PREMINE } (0.2\text{M}) + \text{TREASURY } (8\tex
 ## 6. Repository & Build Pinning
 
 - **Repository:** `https://github.com/BetterCallDzuks/kovanica-l1`
-- **Branch / Pinned Commit:** `main` @ `80eec39` (post-Waves A–D, Balanced Fixed Fees, KVP-106 `kovanica-rwa`, `kovanica-scheduler`, multi-chain `kovanica-bridge`, real `p256` 0.14 ECDSA & `fips204` 0.4 ML-DSA-65, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId; `GAS/CONTRACT/SIZE_LIMITS/SLASHING_ACTIVE_FROM_ROUND = 0`)
+- **Branch / Pinned Commit:** `main` @ `7889fdf` (post-Waves A–D, Balanced Fixed Fees, KVP-106 `kovanica-rwa`, `kovanica-scheduler`, multi-chain `kovanica-bridge`, real `p256` 0.14 ECDSA & `fips204` 0.4 ML-DSA-65, full P0/P1/P2/P3 security hardening suite, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId; `GAS/CONTRACT/SIZE_LIMITS/SLASHING_ACTIVE_FROM_ROUND = 0`)
 - **Automated Auditor Dossier Packager:** `bash scripts/package-audit-dossier.sh` (`#315`, produces `target/audit-package/kovanica-audit-dossier-<sha>.tar.gz` with embedded `scripts/auditor-reproduce.sh`)
 - **Testnet Genesis Bundle:** `kovanica-testnet-genesis.tar.gz` (`#283`/`#287`/`#308`, `sha256: a2c5ed9213a25cd3ed2ca99a1db80dc8d9403856d27e0f84916d3e253ddaebee` / refreshed release bundle `sha256: 5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`, network tag `2-24cdb5fadd98b207`)
 - **Build Instructions:**
