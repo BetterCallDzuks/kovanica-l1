@@ -3,7 +3,7 @@
 Status: **Interna verifikacija i specifikacija završena** (`docs/AUDIT-SCOPE.md`, `docs/AUDIT-CHECKLIST.md`); eksterni audit **nije izvršen** — obavezan prije mainnet $T_0$ lansiranja.
 
 Identitet projekta: **kovanica** (nezavisni Rust Layer-1, od-scratch; NE kovanica-protocol, NE stariji Kovanica repo).
-Repozitorij: `https://github.com/BetterCallDzuks/kovanica-l1` (`main` branch, commit `80eec39`, Waves A–D + Balanced Fixed Fees + KVP-106 RWA + Multi-Chain Bridge + real `p256` 0.14 & `fips204` ML-DSA-65 + locked Mainnet $T_0$ / `rpc.kovanica.online` / treasury custody / `seed1` PeerId).
+Repozitorij: `https://github.com/BetterCallDzuks/kovanica-l1` (`main` branch, commit `7889fdf`, Waves A–D + Balanced Fixed Fees + KVP-106 RWA + Multi-Chain Bridge + real `p256` 0.14 & `fips204` ML-DSA-65 + full P0/P1/P2/P3 security hardening suite + locked Mainnet $T_0$ / `rpc.kovanica.online` / treasury custody / `seed1` PeerId).
 Datum poziva: 2026-11-27.
 
 ---
