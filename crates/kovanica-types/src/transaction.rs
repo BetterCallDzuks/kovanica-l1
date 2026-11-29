@@ -410,7 +410,9 @@ fn encode_kind_into(kind: &TransactionKind, data: &mut Vec<u8>) {
                 data.extend_from_slice(m.as_bytes());
             }
             data.extend_from_slice(&policy.max_spend_atoms.to_le_bytes());
+            data.extend_from_slice(&policy.spent_atoms.to_le_bytes());
             data.extend_from_slice(&policy.expires_round.to_le_bytes());
+            data.push(u8::from(policy.revoked));
         }
         TransactionKind::RevokeSessionKey { session_pubkey } => {
             data.push(16);
@@ -749,5 +751,45 @@ mod tests {
                 assert!(!hybrid_refuses_stake_kind(chain, kind));
             }
         }
+    }
+
+    #[test]
+    fn register_session_key_signing_payload_covers_all_policy_fields() {
+        let base_policy = crate::SessionKeyPolicy {
+            owner: Address([1u8; 32]),
+            session_pubkey: Address([2u8; 32]),
+            allowed_contracts: vec![Address([3u8; 32])],
+            allowed_methods: vec!["token_transfer".to_string()],
+            max_spend_atoms: 1_000,
+            spent_atoms: 0,
+            expires_round: 500,
+            revoked: false,
+        };
+        let mut with_spent = base_policy.clone();
+        with_spent.spent_atoms = 1;
+        let mut with_revoked = base_policy.clone();
+        with_revoked.revoked = true;
+
+        let mut b1 = Vec::new();
+        let mut b2 = Vec::new();
+        let mut b3 = Vec::new();
+        encode_kind_into(
+            &TransactionKind::RegisterSessionKey {
+                policy: base_policy,
+            },
+            &mut b1,
+        );
+        encode_kind_into(
+            &TransactionKind::RegisterSessionKey { policy: with_spent },
+            &mut b2,
+        );
+        encode_kind_into(
+            &TransactionKind::RegisterSessionKey {
+                policy: with_revoked,
+            },
+            &mut b3,
+        );
+        assert_ne!(b1, b2, "spent_atoms must be covered by signing payload");
+        assert_ne!(b1, b3, "revoked must be covered by signing payload");
     }
 }

@@ -244,9 +244,9 @@ pub struct WorkerSession {
     /// Current assigned share difficulty.
     pub difficulty: RwLock<f64>,
     /// Set of submitted `(job_id, extranonce2, nonce)` to reject duplicates.
-    submitted_shares: Mutex<HashSet<(String, String, u64)>>,
+    submitted_shares: Mutex<HashSet<(String, String, u64, u64)>>,
     /// Insertion order for bounded FIFO eviction of `submitted_shares`.
-    submitted_shares_order: Mutex<VecDeque<(String, String, u64)>>,
+    submitted_shares_order: Mutex<VecDeque<(String, String, u64, u64)>>,
     /// Stats: count of accepted shares.
     pub accepted_shares: AtomicU64,
     /// Stats: count of rejected shares (includes stale shares).
@@ -501,8 +501,14 @@ impl WorkerSession {
     /// Check whether a share was already submitted in this session (duplicate check).
     /// If not duplicate, records it and returns `false`. If duplicate, returns `true`.
     /// Bounds memory to [`MAX_SUBMITTED_SHARES_PER_SESSION`] entries per session via FIFO eviction.
-    pub fn check_and_record_share(&self, job_id: &str, extranonce2: &str, nonce: u64) -> bool {
-        let key = (job_id.to_string(), extranonce2.to_string(), nonce);
+    pub fn check_and_record_share(
+        &self,
+        job_id: &str,
+        extranonce2: &str,
+        ntime: u64,
+        nonce: u64,
+    ) -> bool {
+        let key = (job_id.to_string(), extranonce2.to_string(), ntime, nonce);
         let mut guard = self.submitted_shares.lock();
         if guard.contains(&key) {
             true
@@ -932,11 +938,13 @@ mod tests {
     #[test]
     fn test_duplicate_share_tracking() {
         let session = WorkerSession::new("s1".into(), "00000001".into(), 1.0);
-        assert!(!session.check_and_record_share("job_1", "00000001", 42));
-        // Submitting same share again must report duplicate
-        assert!(session.check_and_record_share("job_1", "00000001", 42));
+        assert!(!session.check_and_record_share("job_1", "00000001", 1_700_000_000, 42));
+        // Submitting same share with same ntime must report duplicate
+        assert!(session.check_and_record_share("job_1", "00000001", 1_700_000_000, 42));
+        // Rolling ntime with same (job_id, extranonce2, nonce) is not duplicate
+        assert!(!session.check_and_record_share("job_1", "00000001", 1_700_000_001, 42));
         // Different nonce is not duplicate
-        assert!(!session.check_and_record_share("job_1", "00000001", 43));
+        assert!(!session.check_and_record_share("job_1", "00000001", 1_700_000_000, 43));
     }
 
     #[test]
