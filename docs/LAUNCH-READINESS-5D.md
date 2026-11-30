@@ -1,10 +1,16 @@
 # Kovanica Launch Readiness — 5-Day Plan
 
-**Status:** Draft — decisions from 2026-11-30 incorporated
+**Status:** Draft — DNS/audit decisions incorporated; **hosting is NOT decided and
+NOT ordered** (see §3.2 and §10).
 **Created:** 2026-11-30
 **Scope:** Relaunch kovanica-testnet and prepare kovanica-mainnet after losing the
 `seed1` VPS (not owned by the project). The replacement VPS is expected online in
 about five days.
+
+> **⚠️ Notice (2026-11-30):** The Hostinger fleet in §3.2 is a **proposal only**.
+> No host, plan, region or budget has been approved or ordered. Do not provision
+> hosts, hardcode the proposed hostnames, or assume the network is up. When Toni
+> confirms and orders the fleet, replace this notice with the real inventory.
 
 **Goal:** make the next testnet/mainnet launch reproducible and resilient, with no
 single-VPS dependency and no undocumented manual steps.
@@ -21,7 +27,8 @@ single-VPS dependency and no undocumented manual steps.
 The current public testnet depends on one host (`seed1.kovanica.online`). That host
 was not owned by the project and is now gone, so the network is down. The same
 single-host assumption appears in config examples, docs, release notes and the
-seed audit script.
+seed audit script. As of 2026-11-30 no replacement host has been ordered; §3.2 is
+a proposal, not an inventory.
 
 The five-day window is enough to remove that assumption, prepare a repeatable VPS
 bootstrap, and rehearse the relaunch before the new host arrives.
@@ -31,8 +38,9 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 ### Goals
 
 - At least **3 seed hosts** for testnet and mainnet, on distinct machines and
-  regions, with DNS-only records. Hostinger is the primary provider; add one
-  non-Hostinger mainnet seed when an account is available.
+  regions, with DNS-only records. Hostinger is the proposed primary provider
+  (pending decision); add one non-Hostinger mainnet seed when an account is
+  available.
 - A node must start and sync when **any one seed is unavailable**.
 - Fresh Ubuntu 24.04 VPS to working node in **one documented command** (idempotent).
 - Deterministic genesis bundle, recorded hash, and a tested reset/cutover procedure.
@@ -73,11 +81,15 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 - No `seed1.kovanica.online` public alias. P2P records must never be orange-cloud
   proxied.
 
-### 3.2 Hosting fleet (decided)
+### 3.2 Hosting fleet (proposal — NOT decided, NOT ordered)
 
-Provider: **Hostinger VPS (KVM)**. All hosts run Ubuntu 24.04 LTS with one static
-IPv4 and are provisioned from `ops/provision/`. Regions are chosen so that no two
-seeds of the same network share a data centre.
+> **Status: open.** This is a recommendation for Toni to approve or change. No VPS
+> has been ordered, no budget is committed, and the hostnames below are
+> placeholders. Do not treat them as live infrastructure.
+
+Proposed provider: **Hostinger VPS (KVM)**. All hosts would run Ubuntu 24.04 LTS
+with one static IPv4 and be provisioned from `ops/provision/`. Regions are chosen
+so that no two seeds of the same network share a data centre.
 
 **Phase 1 — testnet relaunch (4 VPS)**
 
@@ -196,8 +208,9 @@ with one command, repeatably.
   - `cloud-init.yaml` (user, SSH keys, packages, unattended upgrades);
   - `ansible/playbook.yml` plus roles `common`, `kovanica`, `nginx`, `certbot`,
     `monitoring`, `backup`.
-- [ ] Encode the Phase 1 fleet from §3.2 in `ops/provision/inventory.yml` (host,
-  region, role); keep secrets in a separate untracked vault file.
+- [ ] If and when §3.2 is approved, encode the Phase 1 fleet in
+  `ops/provision/inventory.yml` (host, region, role); keep secrets in a separate
+  untracked vault file.
 - [ ] `common`: non-root sudo user, SSH hardening, UFW, fail2ban, chrony,
   unattended-upgrades, sysctl, log rotation.
 - [ ] `kovanica`: install release binary + checksum, create `/etc/kovanica`,
@@ -236,8 +249,8 @@ snapshot verified.
   `docs/TESTNET-RESET.md` and in the release notes.
 - [ ] Generate P2P keys on each host with `ops/testnet/gen-p2p-key.sh`; back up
   offline; never commit.
-- [ ] Provision `kvnc-t-seed-1..3` (DE/FR/UK) and `kvnc-t-svc` (LT) per §3.2;
-  grey-cloud DNS, TTL 300.
+- [ ] Once §3.2 is approved and ordered, provision `kvnc-t-seed-1..3` (DE/FR/UK)
+  and `kvnc-t-svc` (LT); grey-cloud DNS, TTL 300.
 - [ ] Fund the faucet and verify per-IP/per-address limits.
 - [ ] Create and publish a state snapshot; verify lightnode sync from it.
 - [ ] Update `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`,
@@ -262,8 +275,8 @@ snapshot verified.
 - [ ] Freeze and verify the deterministic genesis hash; publish the bundle.
 - [ ] Produce release artifacts with checksums/signatures; verify a clean-host
   install from the artifacts only.
-- [ ] Provision the Phase 2 fleet from §3.2: `kvnc-m-seed-1..3` (DE/FR/US) and
-  `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
+- [ ] Once §3.2 is approved and ordered, provision `kvnc-m-seed-1..3` (DE/FR/US)
+  and `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
 - [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual
   risk).
 - [ ] Walk `docs/MAINNET-FREEZE-CHECKLIST.md` and close open items.
@@ -330,7 +343,7 @@ snapshot verified.
 | DNS propagation/cutover | Peers cannot bootstrap | Lower TTL 24h before; keep old records until verified | Infra |
 | Genesis mismatch | Nodes cannot sync | Deterministic bundle + startup digest guard | Core |
 | Faucet drained | Poor onboarding | Per-IP/per-address limits; funded balance alert | Infra |
-| One provider again | Repeat outage | 3 seeds in 3 Hostinger regions now; add one non-Hostinger mainnet seed | Infra |
+| One provider again | Repeat outage | Proposed 3 seeds in 3 regions (not ordered); add one non-Hostinger mainnet seed | Infra |
 | Audit findings late | Mainnet gate blocked | Track findings daily; freeze scope early | Security |
 | Secrets leak | Host compromise | Secret scanning, rotation, least privilege | Security |
 
@@ -362,13 +375,15 @@ snapshot verified.
 | 2 | Testnet: re-genesis with a new network tag. Keep chain ID `2` unless the genesis change requires otherwise. |
 | 3 | Cloudflare DNS and the registrar are controlled by Toni. |
 | 4 | Audit runs in parallel with launch preparation. Mainnet go/no-go still requires audit findings to be closed or explicitly accepted. |
-| 5 | Hosting: Hostinger KVM, fleet in §3.2 — 4 VPS for testnet now, 8 for mainnet, optional 9th ops box; regions DE/FR/UK/LT/US. |
 
 ### Open
 
-1. **Provider diversity for mainnet.** Add one non-Hostinger seed before mainnet if
+1. **Hosting fleet (proposal in §3.2) — NOT decided and NOT ordered.** Toni will
+   confirm the provider, fleet size, budget and ordering. Until then no host exists
+   and every hostname in §3.2 is a placeholder.
+2. **Provider diversity for mainnet.** Add one non-Hostinger seed before mainnet if
    an account/budget allows. Not a testnet blocker.
-2. **Term vs monthly billing.** The cost table assumes 24-month terms; confirm the
+3. **Term vs monthly billing.** The cost table assumes 24-month terms; confirm the
    renewal budget (~$148/mo for 8 VPS) before ordering.
 
 ## Appendix A — Commands to use during the week
