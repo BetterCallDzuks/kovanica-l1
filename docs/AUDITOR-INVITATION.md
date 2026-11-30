@@ -37,7 +37,7 @@ Datum poziva: 2026-11-27.
 
 ### P2 — P2P mreža i otpornost na napade (blokira mrežnu stabilnost)
 9. **P2P transport & Gossipsub**: `crates/kovanica-network/` — kanonski port **8000**, TCP + Noise + Yamux; ocjenjivanje peer-ova (peer scoring), otpornost na Sybil i eclipse napade.
-10. **DNS seed razrješenje**: grey-cloud razrješenje (bez Cloudflare proxyja, TCP `:8000`) za `testnet.kovanica.online`, `seed1.kovanica.online` i `mainnet.kovanica.online` (`seed2` i `seed3` povučeni — single-seed `seed1` topologija).
+10. **DNS seed razrješenje**: grey-cloud razrješenje (bez Cloudflare proxyja, TCP `:8000`) za kanonska bootstrap imena `testnet.kovanica.online` i `mainnet.kovanica.online`, od kojih svako mora vraćati **3+ A zapisa** (po jedan seed host). `seed1`, `seed2` i `seed3` aliasi su povučeni; čvor dodaje svaku razriješenu adresu kao bootstrap peer.
 11. **Sistemska izolacija (Systemd sandboxing)**: `ops/systemd/kovanica-node.service` (`MemoryMax=3G`, `ProtectSystem=strict`, sistemski filtri) za siguran rad unutar 2–4 GB RAM budžeta.
 
 ---

@@ -384,7 +384,7 @@ Default network configuration parameters (`crates/kovanica-node/src/config.rs`):
 
 ### Chain ID Registry
 - **`1`**: **kovanica-mainnet** (chain ID 1) (`MAINNET`) — strictly enforces PRO-21 canonical base32 addresses; consensus parameters frozen. Official network tag: `1-f35df34c92001436`. `funded_accounts.toml` strictly forbidden. Release tag `v1.0.0-mainnet`.
-- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-24cdb5fadd98b207`. Node release: `v0.3.0-node`. External peers bootstrap at `seed1.kovanica.online:8000` (DNS name only; seed2 and seed3 are not hosts).
+- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-24cdb5fadd98b207`. Node release: `v0.3.0-node`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **As of 2026-11-30 the testnet is down: the old `seed1` host was lost and no replacement is ordered (see `docs/LAUNCH-READINESS-5D.md`).**
 - **`3`**: **kovanica-devnet** (chain ID 3, also used for local single-node testing) (`DEVNET`) — devnet; lenient address parsing; allows parameter overrides.
 
 ### Operator CLI & Observability Surfaces

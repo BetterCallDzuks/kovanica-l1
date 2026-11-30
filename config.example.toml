@@ -71,18 +71,20 @@ listen_addr = "0.0.0.0:8000"
 rpc_addr = "127.0.0.1"
 rpc_port = 8545
 
-# Bootstrap peers. DNS seed name(s) for the kovanica network; never point these at
-# a Cloudflare-proxied (orange-cloud) hostname for TCP. No hosts are hard-coded
-# in the node — supply kovanica-native seeds here or via KOVANICA_BOOTNODES.
+# Bootstrap peers. `dns_seeds` is the canonical multi-seed path: every A/AAAA
+# record of the name becomes a bootstrap peer, so one dead seed does not stop a
+# joining node. `bootnodes` takes explicit `host:port` or multiaddr entries.
+# Never point these at a Cloudflare-proxied (orange-cloud) hostname for TCP.
+# No hosts are hard-coded in the node — supply kovanica-native seeds here or via
+# KOVANICA_BOOTNODES / KOVANICA_DNS_SEEDS.
 #
-# Testnet (chain_id 2) — grey-cloud DNS-only seed:
-# bootnodes = [
-#     "seed1.kovanica.online:8000",
-# ]
+# Testnet (chain_id 2) — grey-cloud DNS-only, several A records:
+# dns_seeds = ["testnet.kovanica.online:8000"]
 #
-# Mainnet (chain 1):
-# bootnodes = ["mainnet.kovanica.online:8000"]
+# Mainnet (chain_id 1):
+# dns_seeds = ["mainnet.kovanica.online:8000"]
 bootnodes = []
+# dns_seeds = ["testnet.kovanica.online:8000"]
 
 # Run the legacy validator signing path (Mysticeti block proposal and voting).
 # Chains 1 and 2 do not use it: their blocks come from [mining]. Defaults to

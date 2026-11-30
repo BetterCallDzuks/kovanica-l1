@@ -28,7 +28,7 @@ export const TESTNET: Network = {
     ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_INDEXER_HTTP_URL) || null,
   indexerWsUrl:
     ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_INDEXER_WS_URL) || null,
-  faucetUrl: "https://seed3.kovanica.online/faucet",
+  faucetUrl: "https://faucet-testnet.kovanica.online/faucet",
   enabled: true,
 };
 

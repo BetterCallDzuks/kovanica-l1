@@ -2,7 +2,7 @@
 
 This document is the authoritative operator and developer guide for mining on the **Kovanica** Layer-1 blockchain (native ticker **KVNC**). It details the consensus invariants for Hybrid PoW + GHOSTDAG on **kovanica-testnet**, the memory-hard **KovanicaHash** algorithm, local benchmarking via `kovanica miner bench`, solo mining operations, mining pool and Stratum protocol integration, JSON-RPC APIs, and VPS sizing guidelines.
 
-**Release:** `v0.3.0-node`. **Network tag:** `2-24cdb5fadd98b207`. External peers bootstrap at `seed1.kovanica.online:8000` (DNS name only). See [Testnet Seed Nodes](TESTNET-SEED-NODES.md).
+**Release:** `v0.3.0-node`. **Network tag:** `2-24cdb5fadd98b207`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **The testnet is down as of 2026-11-30; see `docs/LAUNCH-READINESS-5D.md`.** See [Testnet Seed Nodes](TESTNET-SEED-NODES.md).
 
 ---
 
@@ -200,7 +200,7 @@ Example payout address:
 
 #### Mode A: Standalone CLI Solo Miner (`kovanica miner run`)
 
-The standalone CLI solo miner connects to a local or remote node on kovanica-testnet (`v0.3.0-node`, network tag `2-24cdb5fadd98b207`). Bootstrap is `seed1.kovanica.online:8000` (DNS name only):
+The standalone CLI solo miner connects to a local or remote node on kovanica-testnet (`v0.3.0-node`, network tag `2-24cdb5fadd98b207`). Bootstrap is `testnet.kovanica.online:8000` (DNS name only; every A record is used):
 
 ```bash
 kovanica miner run \
@@ -255,7 +255,7 @@ For production Linux deployments, unattended VPS nodes, or systemd services, Kov
 ./scripts/mining/run-solo-miner.sh \
   --address kvncqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc07228f2dag \
   --threads 8 \
-  --rpc http://seed1.kovanica.online:8545 \
+  --rpc http://127.0.0.1:8545 \
   --log-file /var/log/kovanica/miner.log
 ```
 

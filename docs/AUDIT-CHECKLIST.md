@@ -3,12 +3,18 @@
 Updated 2026-11-28 to reflect merged `BetterCallDzuks/kovanica-l1` `main` (`7889fdf`) — canonical Hybrid PoW + GHOSTDAG consensus, KovanicaHash, Wasmi execution + CPI (depth 4, reentrancy guard), 47 contract entry points (adding KVP-106 `kovanica-rwa`, `kovanica-scheduler`, and multi-chain `kovanica-bridge` for Bitcoin/Solana/all-EVM), Balanced Fixed Fees (75% burn / 25% miner), Wave A (`Batch`, `Sponsored`), Wave B (EIP-1559 dynamic base fee, refundable `STORAGE_DEPOSITS`), Wave C (`SESSION_KEYS` + `RegisterSessionKey`/`RevokeSessionKey` txs, real `p256` 0.14 ECDSA WebAuthn), Wave D (real `fips204` NIST ML-DSA-65 hybrid PQ), full P0/P1/P2/P3 security hardening suite (PRs #33, #36, #37, #38), 3-node Mainnet $T_0$ dress rehearsal (`scripts/dress-rehearsal-3node.sh`), and 189-metric / 33-panel / 19-alert monitoring validation. Ecosystem `protect-main-pr-only` rulesets and `.github/workflows/pr-policy.yml` are active across all 6 `BetterCallDzuks/*` repos (`kovanica-l1` `7889fdf`, `kovanica-sdk` `837b1d9` `v0.10.0`, `kovanica-web` `2685ddf`, `kovanica-apps` `92380a5`, `kovanica-playground` `d67a4cb`, `kovanica-game` `74a0f91`).
 
 ## 1. Seed / DNS audit (gating before public launch)
-- [x] Automated DNS probe script (`scripts/check-dns-seeds.sh`) implemented and verified
-- [x] Verify **kovanica-native** grey-cloud DNS seeds (`testnet.kovanica.online`, `seed1.kovanica.online`, `mainnet.kovanica.online`; `seed2`/`seed3` retired)
-- [x] Verify grey-cloud origin IP resolution (no Cloudflare HTTP proxying / CDN) across all active P2P seeds (`testnet.kovanica.online`, `seed1.kovanica.online`, `mainnet.kovanica.online`; `seed2`/`seed3` retired 2026-11-25)
-- [x] Ensure TCP port 8000 reachability across all active deployed VPS seeds (`testnet.kovanica.online`, `seed1.kovanica.online`, `mainnet.kovanica.online` — all 3/3 verified TCP `8000` OPEN on 2026-11-25)
-- [x] Publish active seed libp2p PeerId and confirm `/p2p/` in the multiaddr matches — *2026-11-25 verified on `seed1.kovanica.online` / `testnet.kovanica.online`: `/dns4/seed1.kovanica.online/tcp/8000/p2p/12D3KooWN1dCoKYtbKhd9sgVPy4rF34BDzq8vfs5a5VmjLoRbcv2` (`/health` ok, `peer_count: 3`, `node1` RSS `222 MiB`); `seed2`/`seed3` retired*
-- [x] Confirm `KOVANICA_BOOTNODES` defaults stay empty in code; seeds configured via env/TOML
+
+> **Re-audit required (2026-11-30):** the old `seed1` host was not project-owned
+> and is gone, so the testnet is down. The checks below describe the *target*
+> multi-seed state; they must be re-run after the replacement fleet is ordered
+> and deployed. See `docs/LAUNCH-READINESS-5D.md` §3.2.
+
+- [x] Automated DNS probe script (`scripts/check-dns-seeds.sh`) implemented and verified; it now probes every A record and enforces `--min-healthy` (default 2)
+- [ ] Verify **kovanica-native** grey-cloud bootstrap names resolve to **3+ A records each** (`testnet.kovanica.online`, `mainnet.kovanica.online`; final P2P names pending the DNS-conflict decision)
+- [ ] Verify grey-cloud origin IP resolution (no Cloudflare HTTP proxying / CDN) on **every** resolved seed IP
+- [ ] Ensure TCP port 8000 reachability on **every** resolved seed IP (`./scripts/check-dns-seeds.sh --network testnet --min-healthy 2`)
+- [ ] Publish each seed's libp2p PeerId and confirm the `/p2p/` component matches
+- [x] Confirm no bootstrap hosts are hard-coded in code; seeds configured via `KOVANICA_BOOTNODES` / `KOVANICA_DNS_SEEDS` / TOML
 
 ## 2. External audit scope (mandatory before mainnet $T_0$; internal code verification synced to `BetterCallDzuks/kovanica-l1` `main` `7889fdf`)
 - [ ] **Consensus (Hybrid PoW + GHOSTDAG, K=5, target 4s):**

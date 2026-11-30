@@ -241,7 +241,7 @@ curl -fsS -X POST http://127.0.0.1:8545/rpc \
 
 There is no required peer count for consensus. The alert rules in [`ops/prometheus/alerts.yml`](../ops/prometheus/alerts.yml) still fire when `peer_count < 3` for 2 minutes and when `peer_count == 0` for 1 minute. On the first hour, with fewer than three peers, `KovanicaPeerCountDrop` will page. Treat it as “the mesh is smaller than the alert expects”, then compare with the number of seeds Toni actually started. A later quiet hour with `peer_count == 0` on a public seed is a real partition.
 
-`ops/monitoring/check-cluster.sh` is the chain ID 2 monitor (it queries `seed1` and `seed3`). It is not the mainnet check. Use the commands in this section against mainnet binds.
+`ops/monitoring/check-cluster.sh` is the legacy chain ID 2 monitor (it still points at the retired `seed1` and `seed3` hosts). It is not the mainnet check and must be repointed after the testnet fleet is rebuilt. Use the commands in this section against mainnet binds.
 
 ### 8.1 Operator CLI pre-flight & recovery reference
 

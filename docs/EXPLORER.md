@@ -451,11 +451,8 @@ run_validator = false
 # Internal rate limit (Nginx handles public rate limits)
 rpc_rate_limit_per_min = 3600
 
-# Canonical mainnet seed multiaddrs
-bootnodes = [
-    "/dns4/seed1.kovanica.online/tcp/8000/p2p/12D3KooW...",
-    "/dns4/seed3.kovanica.online/tcp/8000/p2p/12D3KooW..."
-]
+# Canonical mainnet bootstrap name (every A record becomes a peer)
+dns_seeds = ["mainnet.kovanica.online:8000"]
 ```
 
 ### 6.2 Systemd Unit File (`/etc/systemd/system/kovanica-query-node.service`)

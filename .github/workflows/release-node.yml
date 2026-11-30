@@ -282,7 +282,7 @@ jobs:
             --notes "$(cat <<'EOF'
           Prebuilt `kovanica-node` for kovanica-testnet.
 
-          Network tag: `2-24cdb5fadd98b207`. External peers bootstrap at `seed1.kovanica.online:8000` (DNS name only).
+          Network tag: `2-24cdb5fadd98b207`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; every A record becomes a bootstrap peer).
 
           | Asset | Target |
           |---|---|

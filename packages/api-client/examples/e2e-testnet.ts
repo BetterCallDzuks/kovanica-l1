@@ -8,7 +8,7 @@ import {
 } from "../../signer/src/index.js";
 
 const RPC_URL = process.env.KOVANICA_RPC_URL || "https://rpc-testnet.kovanica.online/rpc";
-const FAUCET_URL = process.env.KOVANICA_FAUCET_URL || "https://seed3.kovanica.online/faucet";
+const FAUCET_URL = process.env.KOVANICA_FAUCET_URL || "https://faucet-testnet.kovanica.online/faucet";
 
 async function waitForBalance(client: KovanicaRpcClient, address: string, minBalance: bigint, timeoutSecs = 40): Promise<bigint> {
   const start = Date.now();

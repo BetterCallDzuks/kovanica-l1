@@ -103,7 +103,7 @@ $$\text{TOTAL\_SUPPLY} = \text{PREMINE } (0.2\text{M}) + \text{TREASURY } (8\tex
 | Libp2p Swarm & Protocols | **High** | Transport: TCP on port 8000, authenticated encryption via Noise, multiplexing via Yamux. Identification: `/kovanica/<network-tag>/1.0.0`. |
 | Gossipsub Mesh | **High** | Topics: `kovanica/<network-tag>/{blocks, transactions, sync}`. Message framing capped at `MAX_TRANSMIT_SIZE = 1 MiB` (64 KiB above the `MAX_BLOCK_BYTES = 960 KiB` consensus limit). |
 | Edge Validation & Scoring | **Critical** | Pre-gossip edge validation: PoW target check (`validate_pow_target`), transaction signature and fee validation. In-memory peer reputation scoring (`crates/kovanica-network/src/peer_scorer.rs`), penalty matrix (+50 malformed, +100 invalid block/PoW, +25 bad sig, +20 flood spam), socket gating (`InboundGate`), and automatic 15-minute IP bans. Continuous fuzz smoke validation (`fuzz/tests/smoke_tests.rs`). |
-| Seed Bootstrap | **Medium** | Bootstrap via grey-cloud DNS seeds (`testnet.kovanica.online`, `seed1.kovanica.online`, `mainnet.kovanica.online`; `seed2`/`seed3` retired). Verification that no third-party infrastructure is baked into code. |
+| Seed Bootstrap | **Medium** | Bootstrap via grey-cloud DNS seeds (`testnet.kovanica.online`, `mainnet.kovanica.online`; each must return 3+ A records, one per seed host). `seed1`/`seed2`/`seed3` aliases are retired. Verification that no third-party infrastructure is baked into code. |
 
 ---
 

@@ -1,7 +1,13 @@
 # Infrastructure surfaces — DNS, nginx and hosts
 
 Inventory of the public Kovanica surfaces, which host serves what, and which
-files/records have been retired. Verified **2026-10-16**.
+files/records have been retired. Verified **2026-10-16**; seed1 status updated
+**2026-11-30**.
+
+> **Status (2026-11-30):** The `seed1` VPS was not project-owned and is gone;
+> the public testnet is down. Rows below that mention `seed1.kovanica.online`
+> are historical until a replacement fleet is ordered. See
+> `docs/LAUNCH-READINESS-5D.md`.
 
 Scope: the public web/API/P2P surface. Chain parameters and tokenomics live in
 `TOKENOMICS.md`; this file is about hostnames, vhosts and certificates.
@@ -12,8 +18,8 @@ Scope: the public web/API/P2P surface. Chain parameters and tokenomics live in
 
 | Host | Address | Role | Runs |
 |------|---------|------|------|
-| `srv1745734` (VPS#1) | `seed1.kovanica.online` | **web / nginx** + testnet **seed1** | nginx :80/:443, pm2 `kovanica-web` on `127.0.0.1:3010`, docker node exposing JSON-RPC via `docker-proxy` on `127.0.0.1:8545`, `kovanica-prometheus@1.service` on `127.0.0.1:9091`, `kovanica-soak-collect.timer`, active `cloudflared` tunnel |
-| `srv2013143` (VPS#3) | `seed3.kovanica.online` | testnet **seed3** + dev workstation | `/root/kvnc` (main repo, `main`), `/root/Projects/kvnc` (worktree on `fix/leader-rotation-and-liveness`) |
+| `srv1745734` (VPS#1) | `seed1.kovanica.online` | **RETIRED 2026-11-30** (was web / nginx + testnet seed1) | Historical; host no longer available |
+| `srv2013143` (VPS#3) | `seed3.kovanica.online` | **RETIRED** (was testnet seed3 + dev workstation) | Historical; do not use |
 
 Notes:
 
@@ -45,13 +51,13 @@ Notes:
 | `status.kovanica.online` | Cloudflare Pages (not on these hosts) |
 | `faucet-testnet.kovanica.online` | nginx → `127.0.0.1:3010` (same web app as `kovanica.online`; usable while `faucet.kovanica.online` is being retired) |
 
-### Present — DNS-only (grey cloud, → `seed1.kovanica.online`)
+### Present — DNS-only (grey cloud; seed1 rows retired 2026-11-30)
 
 | Name | Purpose |
 |------|---------|
 | `testnet.kovanica.online` | testnet web surface |
 | `rpc-testnet.kovanica.online` | public testnet JSON-RPC (`/rpc`) |
-| `seed1.kovanica.online` | testnet P2P seed, plaintext TCP 8000 |
+| `seed1.kovanica.online` | **retired 2026-11-30**; do not recreate |
 
 ### Absent (no DNS record — do not re-add without a reason)
 

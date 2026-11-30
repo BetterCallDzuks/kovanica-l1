@@ -647,6 +647,7 @@ impl NodeConfig {
         if self.max_peers == 0 {
             anyhow::bail!("max_peers must be greater than 0");
         }
+        self.reject_duplicate_bootstrap_entries()?;
         self.peer_scoring
             .validate()
             .map_err(|e| anyhow::anyhow!("peer_scoring: {e}"))?;
@@ -694,6 +695,30 @@ impl NodeConfig {
             }
         }
         self.rpc_socket_addr()?;
+        Ok(())
+    }
+
+    /// Reject duplicate bootstrap entries.
+    ///
+    /// Duplicates are almost always a copy/paste mistake and make it unclear how
+    /// many distinct seeds a node will actually try. Entries are compared after
+    /// trimming surrounding whitespace.
+    fn reject_duplicate_bootstrap_entries(&self) -> Result<()> {
+        for (label, entries) in [
+            ("bootnodes", &self.bootnodes),
+            ("dns_seeds", &self.dns_seeds),
+        ] {
+            let mut seen = std::collections::HashSet::new();
+            for entry in entries {
+                let key = entry.trim();
+                if key.is_empty() {
+                    continue;
+                }
+                if !seen.insert(key) {
+                    anyhow::bail!("{label} contains duplicate entry `{key}`");
+                }
+            }
+        }
         Ok(())
     }
 
@@ -856,6 +881,34 @@ treasury_address = "treasury-address-placeholder"
         let mut c = base;
         c.rpc_addr = "not an ip".into();
         assert!(c.validate().is_err());
+    }
+
+    #[test]
+    fn validate_rejects_duplicate_bootstrap_entries() {
+        let base = NodeConfig {
+            run_validator: false,
+            ..NodeConfig::default()
+        };
+
+        let mut c = base.clone();
+        c.bootnodes = vec!["203.0.113.10:8000".into(), "  203.0.113.10:8000  ".into()];
+        let err = c.validate().expect_err("duplicate bootnode must fail");
+        assert!(err.to_string().contains("duplicate"), "{err}");
+
+        let mut c = base.clone();
+        c.dns_seeds = vec![
+            "testnet.kovanica.online:8000".into(),
+            "testnet.kovanica.online:8000".into(),
+        ];
+        let err = c.validate().expect_err("duplicate dns seed must fail");
+        assert!(err.to_string().contains("duplicate"), "{err}");
+
+        let mut c = base;
+        c.dns_seeds = vec![
+            "testnet.kovanica.online:8000".into(),
+            "mainnet.kovanica.online:8000".into(),
+        ];
+        c.validate().expect("distinct seeds are valid");
     }
 
     #[test]
