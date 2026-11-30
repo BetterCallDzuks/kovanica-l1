@@ -126,8 +126,3 @@ opt-level = 3
 
 [profile.dev]
 opt-level = 1
-
-# Force curve25519-dalek 5.x to patched 5.1.0 (RUSTSEC-2026-0620 AVX-512 bug).
-# Affects only the transitive 5.0.0 instance pulled by newer ed25519/libp2p paths.
-[patch.crates-io]
-curve25519-dalek = { version = "=5.1.0" }
