@@ -72,14 +72,30 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 | `testnet.kovanica.online` | Canonical public testnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
 | `mainnet.kovanica.online` | Canonical public mainnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
 
-- Peers configure `KOVANICA_BOOTNODES=testnet.kovanica.online:8000` or
+- Peers configure `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000` or
   `mainnet.kovanica.online:8000`; the resolver returns every seed IP, so one dead
-  seed does not stop bootstrap.
-- `KOVANICA_DNS_SEEDS=seed.kovanica.online:8000` stays the discovery fallback.
+  seed does not stop bootstrap. `KOVANICA_BOOTNODES` still accepts explicit
+  `host:port` or multiaddr entries.
+- `seed.kovanica.online:8000` stays the dynamic discovery fallback and can be
+  added to `KOVANICA_DNS_SEEDS` as a second entry.
 - Per-host names such as `seed1.testnet.kovanica.online` are optional operational
   labels; peers never need them.
 - No `seed1.kovanica.online` public alias. P2P records must never be orange-cloud
   proxied.
+
+> **Naming conflict to resolve before launch.** Today `testnet.kovanica.online`
+> is the testnet **web portal** (nginx → web app) and `mainnet.kovanica.online`
+> is an **orange-cloud** web surface. A P2P bootstrap name must be grey-cloud and
+> resolve to seed IPs on TCP 8000, so the same name cannot do both without a
+> decision:
+>
+> 1. move the web portal to `www.` / `portal.` and use the bare names for P2P;
+> 2. keep the bare names for web and use `seed.testnet.kovanica.online` /
+>    `seed.mainnet.kovanica.online` for P2P; or
+> 3. co-locate nginx on the seed hosts and serve both from the same name.
+>
+> This is **open**; the rest of the plan is unaffected because the hostname is
+> configuration, not code.
 
 ### 3.2 Hosting fleet (proposal — NOT decided, NOT ordered)
 
@@ -165,36 +181,43 @@ release notes; prove the node survives one dead seed.
 - [ ] Apply the decided DNS scheme (see §3.1): `testnet.kovanica.online` and
   `mainnet.kovanica.online` each return every seed IP; `seed.kovanica.online`
   remains the DNS seeder zone.
-- [ ] Update `config.example.toml` `bootnodes` to
-  `testnet.kovanica.online:8000` and document the mainnet equivalent.
+- [ ] Update `config.example.toml` to document `dns_seeds` as the canonical path
+  (`testnet.kovanica.online:8000` / `mainnet.kovanica.online:8000`) and keep
+  `bootnodes = []` for explicit entries.
 - [ ] Update `ops/testnet/seed1.env.example` and `seed3.env.example`; add a
-  `seed2.env.example`; set `KOVANICA_BOOTNODES=testnet.kovanica.online:8000`
-  and keep `KOVANICA_DNS_SEEDS=seed.kovanica.online:8000`.
+  `seed2.env.example`; set
+  `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000,seed.kovanica.online:8000`.
 - [ ] Update docs that currently claim seed1-only:
-  `README.md`, `node/README.md`, `docs/TESTNET-SEED-NODES.md`,
-  `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`, `docs/INFRA-SURFACES.md`,
-  `docs/EXPLORER.md`, `docs/AUDIT-SCOPE.md`, `docs/AUDITOR-INVITATION.md`.
+  `README.md`, `node/README.md`, `node/scripts/install.sh`,
+  `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`,
+  `docs/INFRA-SURFACES.md`, `docs/EXPLORER.md`, `docs/AUDIT-SCOPE.md`,
+  `docs/AUDIT-CHECKLIST.md`, `docs/AUDITOR-INVITATION.md`,
+  `docs/VALIDATOR-ONBOARDING.md`, `docs/MAINNET-FREEZE-CHECKLIST.md`.
 - [ ] Update `.github/workflows/release-node.yml` release notes to use
   `testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
-- [ ] Add config validation in the node: empty bootnodes is an error; fewer than
-  two resolved seed IPs is a warning; duplicates are rejected.
-- [ ] Add a network test that resolves a bootstrap name with 3 A records, makes one
-  IP unreachable, and asserts the node still discovers peers/syncs.
+- [ ] Add config validation in the node: **duplicates are rejected**; an empty
+  bootstrap list is **allowed** (a seed may legitimately start with no peers);
+  log a warning when the DNS seeds resolve to fewer than two IPs.
+- [ ] Add unit tests that resolve a bootstrap name with 3 A records, assert every
+  distinct address becomes a peer, and assert duplicate entries are rejected.
+  The live "one IP unreachable" failover test runs on the real fleet (Day 4/5).
 - [ ] Extend `scripts/check-dns-seeds.sh`:
   - resolve every A record for `testnet.kovanica.online` (not just one hostname);
   - add `--min-healthy N` (default 2) and exit non-zero when below it;
   - keep `--json` output stable for automation.
-- [ ] Update `ops/seed_audit.py` expected seed list.
+- [ ] Update `ops/seed_audit.py` to resolve every A record and accept
+  `--network` / `--min-healthy`.
 - [ ] Update `kovanica-web` and `kovanica-apps` defaults only after the canonical
   names are fixed (see cross-repo table).
 
 **Acceptance**
 
-- `cargo test -p kovanica-network` (and the new failover test) passes.
+- CI runs `cargo test -p kovanica-node` (config + DNS-seed unit tests) green.
 - `bash scripts/check-dns-seeds.sh --network testnet --min-healthy 2` exits 0 with
   at least two healthy IPs and non-zero with fewer.
 - No remaining `seed1-only` / `single seed` claims in current docs.
-- A node starts and syncs when one of the three resolved seed IPs is unreachable.
+- Live failover (one of three seed IPs unreachable) is verified on the deployed
+  fleet, not claimed from a unit test.
 
 ### Day 2 — VPS provisioning and services
 
