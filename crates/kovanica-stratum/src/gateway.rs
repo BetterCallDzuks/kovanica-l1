@@ -2655,24 +2655,32 @@ impl StratumGateway {
                     };
 
                     // Validate ntime bounds relative to the job's template timestamp
-                    if let Some(ntime_raw) = ntime_opt {
-                        if let Err(msg) = validate_ntime(ntime_raw, job.header.timestamp) {
-                            session.record_rejected_share();
-                            metrics.record_share_rejected(ShareRejectReason::InvalidParams);
-                            let _ = outbound_tx
-                                .send(StratumResponse::invalid_params(req_id, &msg).to_wire_line())
-                                .await;
-                            if penalize_invalid_share(ShareRejectReason::InvalidParams) {
-                                warn!(
-                                    %remote_addr,
-                                    "closing connection: IP crossed invalid-share ban threshold"
-                                );
-                                break;
+                    let validated_ntime = if let Some(ntime_raw) = ntime_opt {
+                        match validate_ntime(ntime_raw, job.header.timestamp) {
+                            Ok(nt) => Some(nt),
+                            Err(msg) => {
+                                session.record_rejected_share();
+                                metrics.record_share_rejected(ShareRejectReason::InvalidParams);
+                                let _ = outbound_tx
+                                    .send(
+                                        StratumResponse::invalid_params(req_id, &msg)
+                                            .to_wire_line(),
+                                    )
+                                    .await;
+                                if penalize_invalid_share(ShareRejectReason::InvalidParams) {
+                                    warn!(
+                                        %remote_addr,
+                                        "closing connection: IP crossed invalid-share ban threshold"
+                                    );
+                                    break;
+                                }
+                                line.clear();
+                                continue;
                             }
-                            line.clear();
-                            continue;
                         }
-                    }
+                    } else {
+                        None
+                    };
 
                     // Parse nonce
                     let nonce = if nonce_str.len() <= 8 {
@@ -2734,8 +2742,12 @@ impl StratumGateway {
                         }
                     };
 
-                    // Check duplicate share
-                    if session.check_and_record_share(job_id, &extranonce2, nonce) {
+                    // Check duplicate share (using effective header timestamp so 4-param and
+                    // 5-param submissions with identical header timestamps deduplicate cleanly,
+                    // while legitimate ntime-rolling shares are accepted).
+                    let effective_ntime = validated_ntime.unwrap_or(job.header.timestamp);
+                    if session.check_and_record_share(job_id, &extranonce2, effective_ntime, nonce)
+                    {
                         session.record_rejected_share();
                         metrics.record_share_rejected(ShareRejectReason::Duplicate);
                         let _ = outbound_tx
@@ -2754,9 +2766,8 @@ impl StratumGateway {
 
                     // Reconstruct header with session payout
                     let payout = session.payout_address();
-                    let ntime = ntime_opt
-                        .and_then(|nt| u64::from_str_radix(nt.trim_start_matches("0x"), 16).ok());
-                    let mut candidate_header = job.reconstruct_header(nonce, payout, ntime);
+                    let mut candidate_header =
+                        job.reconstruct_header(nonce, payout, validated_ntime);
                     let preimage = candidate_header.preimage();
                     let pow_hash =
                         tokio::task::spawn_blocking(move || compute_pow_hash_reusable(&preimage))

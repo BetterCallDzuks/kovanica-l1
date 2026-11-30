@@ -332,14 +332,16 @@ impl Bridge {
     }
 
     /// Request an outbound withdrawal to `dest_chain_id` / `dest_address`.
-    /// Records the burn intent and emits `BRIDGE_WITHDRAW_REQUESTED` for relayers.
+    /// Pulls `amount` of the wrapped KVP-102 token from `host.caller()` via
+    /// `token_transfer_from` (requires prior `token_approve`), burns it via
+    /// `token_burn`, updates `total_burned`, and emits `BRIDGE_WITHDRAW_REQUESTED`.
     pub fn request_withdraw(
         host: &mut impl Host,
         dest_chain_id: u64,
         dest_address: Vec<u8>,
         amount: Amount,
     ) -> ContractResult<u64> {
-        if amount == 0 || dest_address.is_empty() || dest_address.len() > 64 {
+        if amount == 0 || !validate_external_destination(dest_chain_id, &dest_address) {
             return Err(ContractError::InvalidInput);
         }
         let mut state = BridgeState::load(host)?;
@@ -347,14 +349,28 @@ impl Bridge {
             return Err(ContractError::Paused);
         }
         let nonce = state.next_withdraw_nonce;
-        state.next_withdraw_nonce = state
+        let next_nonce = state
             .next_withdraw_nonce
             .checked_add(1)
             .ok_or(ContractError::Overflow)?;
-        state.total_burned = state
+        let next_total_burned = state
             .total_burned
             .checked_add(amount)
             .ok_or(ContractError::Overflow)?;
+
+        let caller = host.caller();
+        let bridge_addr = host.contract_address();
+        let wrapped_token = state.wrapped_token;
+
+        let transfer_args = bincode::serialize(&(caller, bridge_addr, amount))
+            .map_err(|_| ContractError::Custom(1))?;
+        host.call_contract(&wrapped_token, "token_transfer_from", &transfer_args, 0)?;
+
+        let burn_args = bincode::serialize(&amount).map_err(|_| ContractError::Custom(1))?;
+        host.call_contract(&wrapped_token, "token_burn", &burn_args, 0)?;
+
+        state.next_withdraw_nonce = next_nonce;
+        state.total_burned = next_total_burned;
         state.store(host)?;
 
         let mut payload = Vec::with_capacity(8 + 8 + 16 + dest_address.len());
@@ -392,6 +408,9 @@ mod tests {
     struct BridgeTestHost {
         inner: MemHost,
         minted: Vec<(Address, Vec<u8>)>,
+        transfers_from: Vec<(Address, Vec<u8>)>,
+        burned: Vec<(Address, Vec<u8>)>,
+        fail_transfer_from: bool,
     }
 
     impl Host for BridgeTestHost {
@@ -429,9 +448,24 @@ mod tests {
             args: &[u8],
             _value: Amount,
         ) -> ContractResult<Vec<u8>> {
-            assert_eq!(method, "token_mint");
-            self.minted.push((*target, args.to_vec()));
-            Ok(Vec::new())
+            match method {
+                "token_mint" => {
+                    self.minted.push((*target, args.to_vec()));
+                    Ok(Vec::new())
+                }
+                "token_transfer_from" => {
+                    if self.fail_transfer_from {
+                        return Err(ContractError::InsufficientBalance);
+                    }
+                    self.transfers_from.push((*target, args.to_vec()));
+                    Ok(Vec::new())
+                }
+                "token_burn" => {
+                    self.burned.push((*target, args.to_vec()));
+                    Ok(Vec::new())
+                }
+                other => panic!("unexpected CPI method: {other}"),
+            }
         }
     }
 
@@ -446,6 +480,9 @@ mod tests {
         let mut host = BridgeTestHost {
             inner: MemHost::new(addr(1), addr(95)),
             minted: Vec::new(),
+            transfers_from: Vec::new(),
+            burned: Vec::new(),
+            fail_transfer_from: false,
         };
         Bridge::init(
             &mut host,
@@ -480,10 +517,41 @@ mod tests {
             Err(ContractError::AlreadyExists)
         );
 
-        // Outbound withdrawal request
+        // Invalid EVM destination is rejected before CPI
         host.inner.set_caller(addr(2));
-        let nonce = Bridge::request_withdraw(&mut host, 1, vec![0xDE, 0xAD], 500_000).unwrap();
+        assert_eq!(
+            Bridge::request_withdraw(&mut host, 1, vec![0xDE, 0xAD], 500_000),
+            Err(ContractError::InvalidInput)
+        );
+
+        // Failed token_transfer_from (e.g. missing allowance/balance) aborts withdrawal cleanly
+        host.fail_transfer_from = true;
+        assert_eq!(
+            Bridge::request_withdraw(&mut host, 1, vec![0xAB; 20], 500_000),
+            Err(ContractError::InsufficientBalance)
+        );
+        let state_after_fail = BridgeState::load(&host).unwrap();
+        assert_eq!(state_after_fail.total_burned, 0);
+        assert_eq!(state_after_fail.next_withdraw_nonce, 0);
+        assert!(host.burned.is_empty());
+
+        // Authorized outbound withdrawal pulls via token_transfer_from and burns via token_burn
+        host.fail_transfer_from = false;
+        let nonce = Bridge::request_withdraw(&mut host, 1, vec![0xAB; 20], 500_000).unwrap();
         assert_eq!(nonce, 0);
+        assert_eq!(host.transfers_from.len(), 1);
+        assert_eq!(host.transfers_from[0].0, addr(80));
+        let (from, to, amt): (Address, Address, Amount) =
+            bincode::deserialize(&host.transfers_from[0].1).unwrap();
+        assert_eq!((from, to, amt), (addr(2), addr(95), 500_000));
+        assert_eq!(host.burned.len(), 1);
+        let burned_amt: Amount = bincode::deserialize(&host.burned[0].1).unwrap();
+        assert_eq!(burned_amt, 500_000);
+
+        // Valid 70-byte Bitcoin destination (previously rejected by >64 check) succeeds
+        let btc_nonce =
+            Bridge::request_withdraw(&mut host, CHAIN_ID_BITCOIN, vec![0x62; 70], 100_000).unwrap();
+        assert_eq!(btc_nonce, 1);
     }
 
     #[test]

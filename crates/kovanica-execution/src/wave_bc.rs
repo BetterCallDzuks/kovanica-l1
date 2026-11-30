@@ -47,7 +47,7 @@ pub fn apply_storage_deposit_in_txn(
 
 /// Validate and charge a scoped session key policy in `SESSION_KEYS`.
 ///
-/// Enforces: policy exists, not revoked, `current_round <= expires_round`,
+/// Enforces: policy exists, not revoked, `current_round < expires_round` (exclusive),
 /// `contract` in `allowed_contracts` (if non-empty), `method` in `allowed_methods`
 /// (if non-empty), and `spent_atoms + spend_atoms <= max_spend_atoms`.
 #[allow(clippy::too_many_arguments)]
@@ -73,7 +73,7 @@ pub fn enforce_session_key_in_txn(
         .checked_add(spend_atoms)
         .is_some_and(|total| total <= policy.max_spend_atoms);
     if policy.revoked
-        || current_round > policy.expires_round
+        || current_round >= policy.expires_round
         || !contract_ok
         || !method_ok
         || !spend_ok
@@ -196,6 +196,17 @@ mod tests {
             "rwa_transfer",
             500,
             50,
+        )
+        .is_err());
+        assert!(enforce_session_key_in_txn(
+            &store,
+            &txn,
+            &owner,
+            &session_pk,
+            &contract,
+            "rwa_transfer",
+            100,
+            100,
         )
         .is_err());
         assert!(enforce_session_key_in_txn(

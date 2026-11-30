@@ -1113,10 +1113,32 @@ impl ExecutionContext {
                 "Nested Sponsored transactions are not allowed".to_string(),
             )),
             TransactionKind::RegisterSessionKey { policy } => {
+                const MAX_SESSION_ALLOWED_CONTRACTS: usize = 64;
+                const MAX_SESSION_ALLOWED_METHODS: usize = 64;
+                const MAX_SESSION_METHOD_LEN: usize = 128;
+
                 if policy.owner != tx.sender {
                     Err(ExecutionError::Validation(
                         "RegisterSessionKey policy.owner must match tx.sender".to_string(),
                     ))
+                } else if policy.spent_atoms != 0 || policy.revoked {
+                    Err(ExecutionError::Validation(
+                        "RegisterSessionKey must start with spent_atoms == 0 and revoked == false"
+                            .to_string(),
+                    ))
+                } else if policy.allowed_contracts.len() > MAX_SESSION_ALLOWED_CONTRACTS {
+                    Err(ExecutionError::Validation(format!(
+                        "RegisterSessionKey allowed_contracts exceeds max ({MAX_SESSION_ALLOWED_CONTRACTS})"
+                    )))
+                } else if policy.allowed_methods.len() > MAX_SESSION_ALLOWED_METHODS
+                    || policy
+                        .allowed_methods
+                        .iter()
+                        .any(|m| m.len() > MAX_SESSION_METHOD_LEN)
+                {
+                    Err(ExecutionError::Validation(format!(
+                        "RegisterSessionKey allowed_methods exceeds limits (max {MAX_SESSION_ALLOWED_METHODS} methods, {MAX_SESSION_METHOD_LEN} bytes each)"
+                    )))
                 } else {
                     storage.state().save_session_key(txn, policy)?;
                     Ok(Vec::new())
