@@ -1,6 +1,6 @@
 # Kovanica Launch Readiness — 5-Day Plan
 
-**Status:** Draft for review
+**Status:** Draft — decisions from 2026-11-30 incorporated
 **Created:** 2026-11-30
 **Scope:** Relaunch kovanica-testnet and prepare kovanica-mainnet after losing the
 `seed1` VPS (not owned by the project). The replacement VPS is expected online in
@@ -54,6 +54,23 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 5. **Reversible by default.** Every cutover has a rollback step.
 6. **Observability before launch.** If it is not monitored, it is not ready.
 
+### DNS scheme (decided)
+
+| Name | Purpose | Records | Proxy |
+|---|---|---|---|
+| `seed.kovanica.online` | Dynamic DNS seeder zone (RFC 1035), refreshed by the crawler | A records for healthy peers | Grey-cloud only |
+| `testnet.kovanica.online` | Canonical public testnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
+| `mainnet.kovanica.online` | Canonical public mainnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
+
+- Peers configure `KOVANICA_BOOTNODES=testnet.kovanica.online:8000` or
+  `mainnet.kovanica.online:8000`; the resolver returns every seed IP, so one dead
+  seed does not stop bootstrap.
+- `KOVANICA_DNS_SEEDS=seed.kovanica.online:8000` stays the discovery fallback.
+- Per-host names such as `seed1.testnet.kovanica.online` are optional operational
+  labels; peers never need them.
+- No `seed1.kovanica.online` public alias. P2P records must never be orange-cloud
+  proxied.
+
 ---
 
 ## 4. Day-by-day plan
@@ -67,23 +84,26 @@ release notes; prove the node survives one dead seed.
 
 - [ ] Inventory all references:
   `rg -n "seed1|seed1-only|single seed|seed2 and seed3" --glob '!target'`.
-- [ ] Decide canonical hostnames (see open decisions) and write them down once.
-- [ ] Update `config.example.toml` `bootnodes` to the full seed list.
+- [ ] Apply the decided DNS scheme (see §3.1): `testnet.kovanica.online` and
+  `mainnet.kovanica.online` each return every seed IP; `seed.kovanica.online`
+  remains the DNS seeder zone.
+- [ ] Update `config.example.toml` `bootnodes` to
+  `testnet.kovanica.online:8000` and document the mainnet equivalent.
 - [ ] Update `ops/testnet/seed1.env.example` and `seed3.env.example`; add a
-  `seed2.env.example`; point `KOVANICA_BOOTNODES` at all seeds and keep
-  `KOVANICA_DNS_SEEDS=seed.kovanica.online:8000`.
+  `seed2.env.example`; set `KOVANICA_BOOTNODES=testnet.kovanica.online:8000`
+  and keep `KOVANICA_DNS_SEEDS=seed.kovanica.online:8000`.
 - [ ] Update docs that currently claim seed1-only:
   `README.md`, `node/README.md`, `docs/TESTNET-SEED-NODES.md`,
   `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`, `docs/INFRA-SURFACES.md`,
   `docs/EXPLORER.md`, `docs/AUDIT-SCOPE.md`, `docs/AUDITOR-INVITATION.md`.
-- [ ] Update `.github/workflows/release-node.yml` release notes to list the seed
-  set instead of `seed1.kovanica.online:8000` only.
+- [ ] Update `.github/workflows/release-node.yml` release notes to use
+  `testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
 - [ ] Add config validation in the node: empty bootnodes is an error; fewer than
-  two is a warning; duplicates are rejected.
-- [ ] Add a network test that starts a node with 2 of 3 bootnodes, one unreachable,
-  and asserts it still discovers peers/syncs.
+  two resolved seed IPs is a warning; duplicates are rejected.
+- [ ] Add a network test that resolves a bootstrap name with 3 A records, makes one
+  IP unreachable, and asserts the node still discovers peers/syncs.
 - [ ] Extend `scripts/check-dns-seeds.sh`:
-  - include `seed2.kovanica.online`;
+  - resolve every A record for `testnet.kovanica.online` (not just one hostname);
   - add `--min-healthy N` (default 2) and exit non-zero when below it;
   - keep `--json` output stable for automation.
 - [ ] Update `ops/seed_audit.py` expected seed list.
@@ -94,9 +114,9 @@ release notes; prove the node survives one dead seed.
 
 - `cargo test -p kovanica-network` (and the new failover test) passes.
 - `bash scripts/check-dns-seeds.sh --network testnet --min-healthy 2` exits 0 with
-  three healthy seeds and non-zero with fewer.
+  at least two healthy IPs and non-zero with fewer.
 - No remaining `seed1-only` / `single seed` claims in current docs.
-- A node starts and syncs with `seed1` deliberately unreachable.
+- A node starts and syncs when one of the three resolved seed IPs is unreachable.
 
 ### Day 2 — VPS provisioning and services
 
@@ -118,6 +138,9 @@ with one command, repeatably.
   `kovanica-indexer.service`, `kovanica-web.service` (or document how they run).
 - [ ] Nginx/certbot: web, explorer, RPC, faucet. P2P stays direct TCP 8000 and is
   never proxied by Cloudflare.
+- [ ] DNS (owner: Toni, Cloudflare): create/update grey-cloud records for
+  `testnet.kovanica.online` and `mainnet.kovanica.online` (3+ A records each) and
+  the `seed.kovanica.online` seeder zone; TTL 300, proxy disabled.
 - [ ] Monitoring: node_exporter, Prometheus, blackbox probes, existing dashboards
   and alert rules from `ops/monitoring/`; validate with
   `python3 ops/monitoring/validate-monitoring.py`.
@@ -139,8 +162,8 @@ snapshot verified.
 
 **Tasks**
 
-- [ ] Decide re-genesis vs new chain ID (recommendation: keep chain ID `2`, issue a
-  new network tag).
+- [ ] Re-genesis with a new network tag (decided); keep chain ID `2` unless the
+  genesis change requires otherwise. Record the tag in `docs/TESTNET-RESET.md`.
 - [ ] Generate the genesis bundle deterministically; record SHA256 in
   `docs/TESTNET-RESET.md` and in the release notes.
 - [ ] Generate P2P keys on each host with `ops/testnet/gen-p2p-key.sh`; back up
@@ -170,6 +193,9 @@ snapshot verified.
 - [ ] Freeze and verify the deterministic genesis hash; publish the bundle.
 - [ ] Produce release artifacts with checksums/signatures; verify a clean-host
   install from the artifacts only.
+- [ ] Confirm mainnet seed hosting (open decision #3). Proposal: three small VPS
+  (2 vCPU / 4 GB / 80 GB, static IPv4, TCP 8000) on three providers/regions, e.g.
+  Hetzner (DE), Contabo or OVH (EU), Vultr or DigitalOcean (EU/US). DNS-only.
 - [ ] Provision 3+ mainnet seeds across providers; DNS-only; monitoring and
   backups applied.
 - [ ] Walk `docs/MAINNET-FREEZE-CHECKLIST.md` and close open items.
@@ -213,8 +239,8 @@ snapshot verified.
 | Repo | Work | Acceptance |
 |---|---|---|
 | `kovanica-l1` | Seeds, config, ops, genesis, runbooks | Multi-seed tests green; release artifacts reproducible |
-| `kovanica-web` | `src/lib/public-config.ts`, `src/lib/networkConstants.ts`, `.env.example`, docs, maintenance banner | No seed1-only links; banner works; deploy verified |
-| `kovanica-apps` | Android node README, wallet/desktop network defaults | New endpoints; no stale seed1 host |
+| `kovanica-web` | `src/lib/public-config.ts`, `src/lib/networkConstants.ts`, `.env.example`, docs, maintenance banner | No stale seed hostnames; banner works; deploy verified |
+| `kovanica-apps` | Android node README, wallet/desktop network defaults | New endpoints; no stale seed hostnames |
 | `kovanica-sdk` | Default RPC/seed config and tests | SDK connects to new testnet |
 | `kovanica-playground` | Default endpoints and docs | Playground works against new RPC |
 | `kovanica-game` | Chain ID/RPC/relayer config | Game server connects to new testnet |
@@ -258,15 +284,28 @@ snapshot verified.
 - 17:00 — demo/status: what is deployed, what is verified, what is blocked.
 - Blockers are escalated the same day; no silent carry-over.
 
-## 10. Open decisions
+## 10. Decisions and open items
 
-1. Canonical seed names: `seed1..3.kovanica.online` plus
-   `testnet.kovanica.online`/`mainnet.kovanica.online` aliases, or a different
-   scheme?
-2. Testnet: re-genesis with a new network tag (recommended) or a new chain ID?
-3. Mainnet seed providers/locations and who owns the accounts.
-4. Who controls Cloudflare DNS and the registrar.
-5. Audit timing and whether mainnet launch waits for it.
+### Decided
+
+| # | Decision |
+|---|---|
+| 1 | Public names: `seed.kovanica.online` for the DNS seeder, `testnet.kovanica.online` and `mainnet.kovanica.online` for bootstrap (3+ A records each). |
+| 2 | Testnet: re-genesis with a new network tag. Keep chain ID `2` unless the genesis change requires otherwise. |
+| 3 | Cloudflare DNS and the registrar are controlled by Toni. |
+| 4 | Audit runs in parallel with launch preparation. Mainnet go/no-go still requires audit findings to be closed or explicitly accepted. |
+
+### Open
+
+1. **Mainnet seed hosting (where the three bootstrap servers physically run).**
+   This is not about code: it is the provider and region for each mainnet seed.
+   If all seeds are on one provider or in one region, that provider/region outage
+   removes the bootstrap path for everyone.
+   Proposal: three small VPS (2 vCPU / 4 GB / 80 GB, static IPv4, TCP 8000) on
+   three different providers/regions, e.g. Hetzner (DE), Contabo or OVH (EU),
+   Vultr or DigitalOcean (EU/US).
+   Needed from Toni: which provider accounts already exist, monthly budget, and
+   preferred regions.
 
 ## Appendix A — Commands to use during the week
 
