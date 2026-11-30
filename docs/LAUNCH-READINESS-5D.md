@@ -30,8 +30,9 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 
 ### Goals
 
-- At least **3 seed hosts** for testnet and mainnet, on distinct machines (ideally
-  distinct providers), with DNS-only records.
+- At least **3 seed hosts** for testnet and mainnet, on distinct machines and
+  regions, with DNS-only records. Hostinger is the primary provider; add one
+  non-Hostinger mainnet seed when an account is available.
 - A node must start and sync when **any one seed is unavailable**.
 - Fresh Ubuntu 24.04 VPS to working node in **one documented command** (idempotent).
 - Deterministic genesis bundle, recorded hash, and a tested reset/cutover procedure.
@@ -47,14 +48,15 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 
 ## 3. Operating principles
 
-1. **No single point of failure.** N+2 seeds, separate providers, DNS-only for P2P.
+1. **No single point of failure.** N+2 seeds on separate hosts/regions (separate
+   providers where possible), DNS-only for P2P.
 2. **Infra as code.** No snowflake VPS; every change is in `ops/`.
 3. **Config through env files.** No secrets in git; `/etc/kovanica/*.env` is `0600`.
 4. **Deterministic artifacts.** Genesis, snapshots and releases have recorded hashes.
 5. **Reversible by default.** Every cutover has a rollback step.
 6. **Observability before launch.** If it is not monitored, it is not ready.
 
-### DNS scheme (decided)
+### 3.1 DNS scheme (decided)
 
 | Name | Purpose | Records | Proxy |
 |---|---|---|---|
@@ -70,6 +72,70 @@ bootstrap, and rehearse the relaunch before the new host arrives.
   labels; peers never need them.
 - No `seed1.kovanica.online` public alias. P2P records must never be orange-cloud
   proxied.
+
+### 3.2 Hosting fleet (decided)
+
+Provider: **Hostinger VPS (KVM)**. All hosts run Ubuntu 24.04 LTS with one static
+IPv4 and are provisioned from `ops/provision/`. Regions are chosen so that no two
+seeds of the same network share a data centre.
+
+**Phase 1 — testnet relaunch (4 VPS)**
+
+| Host | Plan | Region | Runs |
+|---|---|---|---|
+| `kvnc-t-seed-1` | KVM 2 — 2 vCPU / 8 GB / 100 GB | Germany | testnet seed + DNS seeder crawler |
+| `kvnc-t-seed-2` | KVM 2 | France | testnet seed |
+| `kvnc-t-seed-3` | KVM 2 | United Kingdom | testnet seed |
+| `kvnc-t-svc` | KVM 4 — 4 vCPU / 16 GB / 200 GB | Lithuania | public RPC, explorer, faucet, indexer, web, monitoring |
+
+**Phase 2 — mainnet (add 4 VPS, 8 total)**
+
+| Host | Plan | Region | Runs |
+|---|---|---|---|
+| `kvnc-m-seed-1` | KVM 2 | Germany | mainnet seed |
+| `kvnc-m-seed-2` | KVM 2 | France | mainnet seed |
+| `kvnc-m-seed-3` | KVM 2 | USA (Phoenix) | mainnet seed |
+| `kvnc-m-svc` | KVM 4 | United Kingdom | mainnet RPC, explorer, faucet, indexer |
+
+**Optional — operations (add 1 VPS, 9 total)**
+
+| Host | Plan | Region | Runs |
+|---|---|---|---|
+| `kvnc-ops` | KVM 1 — 1 vCPU / 4 GB / 50 GB | Lithuania | Prometheus/Grafana, status page, off-host backup target |
+
+Why this shape:
+
+- **3 seeds per network** is the minimum that still bootstraps after one host dies.
+  Two is not enough; one is exactly the current failure.
+- **Seeds are separate from services.** A busy public RPC, explorer rebuild or web
+  deploy must not restart or saturate a bootstrap node.
+- **Testnet and mainnet are separate hosts.** A testnet re-genesis, experiment or
+  compromise must not touch mainnet bootstrap.
+- **Regions are spread** so a single data-centre incident removes at most one seed
+  per network.
+
+Residual risk: every host is on Hostinger. A Hostinger account, billing or
+provider-wide outage still removes all seeds. Before mainnet, add **one seed on a
+different provider** (any small VPS with a static IPv4 and inbound TCP 8000) and put
+its IP in `mainnet.kovanica.online`. Strongly recommended; not a testnet blocker.
+
+Indicative cost (24-month term / renewal, Nov 2026; promos vary):
+
+| Phase | VPS | Monthly (term) | Monthly (renewal) |
+|---|---|---|---|
+| 1 — testnet | 4 | ~$40 | ~$74 |
+| 2 — mainnet | 8 | ~$80 | ~$148 |
+| + ops | 9 | ~$86 | ~$160 |
+
+Notes:
+
+- KVM 1 is only for the ops box. Seeds use KVM 2; services use KVM 4.
+- 100 GB is enough at launch; monitor disk and resize a seed to KVM 4 if the chain
+  outgrows it.
+- Verify Hostinger's firewall allows inbound TCP 8000 and that no DDoS/bot
+  protection intercepts P2P. Port 8000 stays off Cloudflare.
+- Enable Hostinger snapshots **and** copy backups to a different region or
+  provider; same-provider backups do not survive a provider outage.
 
 ---
 
@@ -130,6 +196,8 @@ with one command, repeatably.
   - `cloud-init.yaml` (user, SSH keys, packages, unattended upgrades);
   - `ansible/playbook.yml` plus roles `common`, `kovanica`, `nginx`, `certbot`,
     `monitoring`, `backup`.
+- [ ] Encode the Phase 1 fleet from §3.2 in `ops/provision/inventory.yml` (host,
+  region, role); keep secrets in a separate untracked vault file.
 - [ ] `common`: non-root sudo user, SSH hardening, UFW, fail2ban, chrony,
   unattended-upgrades, sysctl, log rotation.
 - [ ] `kovanica`: install release binary + checksum, create `/etc/kovanica`,
@@ -168,7 +236,8 @@ snapshot verified.
   `docs/TESTNET-RESET.md` and in the release notes.
 - [ ] Generate P2P keys on each host with `ops/testnet/gen-p2p-key.sh`; back up
   offline; never commit.
-- [ ] Provision three seeds on distinct hosts; grey-cloud DNS, TTL 300.
+- [ ] Provision `kvnc-t-seed-1..3` (DE/FR/UK) and `kvnc-t-svc` (LT) per §3.2;
+  grey-cloud DNS, TTL 300.
 - [ ] Fund the faucet and verify per-IP/per-address limits.
 - [ ] Create and publish a state snapshot; verify lightnode sync from it.
 - [ ] Update `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`,
@@ -193,11 +262,10 @@ snapshot verified.
 - [ ] Freeze and verify the deterministic genesis hash; publish the bundle.
 - [ ] Produce release artifacts with checksums/signatures; verify a clean-host
   install from the artifacts only.
-- [ ] Confirm mainnet seed hosting (open decision #3). Proposal: three small VPS
-  (2 vCPU / 4 GB / 80 GB, static IPv4, TCP 8000) on three providers/regions, e.g.
-  Hetzner (DE), Contabo or OVH (EU), Vultr or DigitalOcean (EU/US). DNS-only.
-- [ ] Provision 3+ mainnet seeds across providers; DNS-only; monitoring and
-  backups applied.
+- [ ] Provision the Phase 2 fleet from §3.2: `kvnc-m-seed-1..3` (DE/FR/US) and
+  `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
+- [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual
+  risk).
 - [ ] Walk `docs/MAINNET-FREEZE-CHECKLIST.md` and close open items.
 - [ ] Onboard 15–20 bootstrap operators using `docs/VALIDATOR-ONBOARDING.md`.
 - [ ] Rehearse `docs/MAINNET-RUNBOOK.md` incident paths (stalled height, partition,
@@ -262,7 +330,7 @@ snapshot verified.
 | DNS propagation/cutover | Peers cannot bootstrap | Lower TTL 24h before; keep old records until verified | Infra |
 | Genesis mismatch | Nodes cannot sync | Deterministic bundle + startup digest guard | Core |
 | Faucet drained | Poor onboarding | Per-IP/per-address limits; funded balance alert | Infra |
-| One provider again | Repeat outage | 3+ seeds on distinct providers | Infra |
+| One provider again | Repeat outage | 3 seeds in 3 Hostinger regions now; add one non-Hostinger mainnet seed | Infra |
 | Audit findings late | Mainnet gate blocked | Track findings daily; freeze scope early | Security |
 | Secrets leak | Host compromise | Secret scanning, rotation, least privilege | Security |
 
@@ -294,18 +362,14 @@ snapshot verified.
 | 2 | Testnet: re-genesis with a new network tag. Keep chain ID `2` unless the genesis change requires otherwise. |
 | 3 | Cloudflare DNS and the registrar are controlled by Toni. |
 | 4 | Audit runs in parallel with launch preparation. Mainnet go/no-go still requires audit findings to be closed or explicitly accepted. |
+| 5 | Hosting: Hostinger KVM, fleet in §3.2 — 4 VPS for testnet now, 8 for mainnet, optional 9th ops box; regions DE/FR/UK/LT/US. |
 
 ### Open
 
-1. **Mainnet seed hosting (where the three bootstrap servers physically run).**
-   This is not about code: it is the provider and region for each mainnet seed.
-   If all seeds are on one provider or in one region, that provider/region outage
-   removes the bootstrap path for everyone.
-   Proposal: three small VPS (2 vCPU / 4 GB / 80 GB, static IPv4, TCP 8000) on
-   three different providers/regions, e.g. Hetzner (DE), Contabo or OVH (EU),
-   Vultr or DigitalOcean (EU/US).
-   Needed from Toni: which provider accounts already exist, monthly budget, and
-   preferred regions.
+1. **Provider diversity for mainnet.** Add one non-Hostinger seed before mainnet if
+   an account/budget allows. Not a testnet blocker.
+2. **Term vs monthly billing.** The cost table assumes 24-month terms; confirm the
+   renewal budget (~$148/mo for 8 VPS) before ordering.
 
 ## Appendix A — Commands to use during the week
 
