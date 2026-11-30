@@ -134,8 +134,8 @@ Before testnet launch:
 - [ ] `dig +short mainnet.kovanica.online` → returns **at least 2** A records (target 3), none a Cloudflare proxy IP
 - [ ] `./scripts/check-dns-seeds.sh --network testnet --min-healthy 2` → exit 0
 - [ ] `./scripts/check-dns-seeds.sh --network mainnet --min-healthy 2` → exit 0
-- [ ] `nc -zv testnet.kovanica.online 8000` → connects on **each** resolved seed IP (plaintext TCP)
-- [ ] `nc -zv mainnet.kovanica.online 8000` → connects on **each** resolved seed IP
+- [ ] `for ip in $(dig +short testnet.kovanica.online); do nc -zv "$ip" 8000; done` → connects on **each** resolved seed IP (plaintext TCP)
+- [ ] `for ip in $(dig +short mainnet.kovanica.online); do nc -zv "$ip" 8000; done` → connects on **each** resolved seed IP
 - [ ] `curl -I https://explorer.kovanica.online` → returns 200, Cloudflare headers present
 - [ ] `curl -I https://explorer.kovanica.online/rpc` → 404 (no RPC on explorer)
 - [ ] SSL Labs grade: A+ for all subdomains
