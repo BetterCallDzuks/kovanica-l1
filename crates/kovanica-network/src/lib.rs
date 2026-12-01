@@ -205,9 +205,10 @@ impl Default for NetworkConfig {
     fn default() -> Self {
         // No bootstrap nodes are hard-coded: kovanica must never reference another
         // project's infrastructure. Seeds are supplied at deploy time from
-        // kovanica-native DNS names (TBD before the public testnet launch) via
-        // `NetworkConfig::bootstrap_nodes` / `KOVANICA_BOOTNODES`, together with the
-        // seed's real libp2p peer id in the `/p2p/` component.
+        // kovanica-native DNS names (`testnet.kovanica.online` /
+        // `mainnet.kovanica.online`) via `NetworkConfig::bootstrap_nodes` /
+        // `KOVANICA_BOOTNODES` / `KOVANICA_DNS_SEEDS`, together with the seed's
+        // real libp2p peer id in the `/p2p/` component.
         Self {
             listen_addrs: vec!["/ip4/0.0.0.0/tcp/8000"
                 .parse()

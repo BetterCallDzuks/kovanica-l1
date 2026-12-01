@@ -13,7 +13,8 @@
 # must print that value or the installer exits. kovanica-mainnet (1),
 # kovanica-devnet (3) and local (1337) are selectable with --chain-id, but
 # only a network whose bundle is published for that release can pass the tag
-# check. External peers bootstrap at seed1.kovanica.online (DNS name only).
+# check. External peers bootstrap at testnet.kovanica.online (DNS name only;
+# every A record of the name becomes a bootstrap peer).
 #
 # Options (also accepted as arguments to a saved copy):
 #   --version <v>     node release version          (default 0.3.0)
@@ -36,7 +37,7 @@
 #   KOVANICA_VERSION, KOVANICA_CHAIN_ID, KOVANICA_BUNDLE_ASSET,
 #   KOVANICA_EXPECTED_TAG, KOVANICA_PREFIX, KOVANICA_HOME, KOVANICA_DATA_DIR,
 #   KOVANICA_RELEASE_BASE (override the download base, e.g. a mirror),
-#   KOVANICA_BOOTNODES (comma-separated, overrides the built-in seed list).
+#   KOVANICA_BOOTNODES (comma-separated, overrides the built-in DNS seed list).
 #
 # The installer never handles validator keys. A node installed this way is a
 # non-validating full node: it syncs, verifies and serves RPC on loopback.
@@ -79,9 +80,10 @@ TAG_CHECK=1
 UNINSTALL=0
 DRY_RUN=0
 
-# External peers bootstrap via seed1's DNS name only. KOVANICA_BOOTNODES
-# still overrides this list.
-BOOTNODES="${KOVANICA_BOOTNODES:-seed1.kovanica.online:8000}"
+# External peers bootstrap via the canonical testnet DNS name only. Every A
+# record becomes a bootstrap peer, so one dead seed does not stop the install.
+# KOVANICA_BOOTNODES still overrides this list.
+BOOTNODES="${KOVANICA_BOOTNODES:-testnet.kovanica.online:8000}"
 CANONICAL_TESTNET_TAG="2-24cdb5fadd98b207"
 
 die() {
@@ -432,7 +434,8 @@ ${treasury_block}
 # Non-validating full node: no signing key, no votes, RPC on loopback only.
 run_validator = false
 
-# Bootstrap peer. DNS name only (seed1.kovanica.online); do not point this at a proxied hostname.
+# Bootstrap peer. DNS name only (testnet.kovanica.online); every A record is
+# used. Do not point this at a proxied hostname.
 bootnodes = [${boot_list}]
 
 max_peers = 50

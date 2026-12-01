@@ -21,7 +21,7 @@ from current `main` refuses to start on it. See
 ## Install (kovanica-testnet, release `v0.3.0-node`)
 
 The default installer downloads `v0.3.0-node`, writes a bootnode of
-`seed1.kovanica.online:8000` (DNS name only), and refuses to finish unless
+`testnet.kovanica.online:8000` (DNS name only; every A record is used), and refuses to finish unless
 `kovanica-node network-tag` prints `2-24cdb5fadd98b207`.
 
 ```sh
@@ -39,8 +39,8 @@ The installer:
    `/var/lib/kovanica`), refusing a data directory that already holds chain
    data;
 4. writes a non-validating config (`/etc/kovanica/kovanica.toml`) with
-   `seed1.kovanica.online:8000` as the bootnode (DNS name only) and RPC bound
-   to loopback;
+   `testnet.kovanica.online:8000` as the bootnode (DNS name only; every A
+   record becomes a bootstrap peer) and RPC bound to loopback;
 5. runs `kovanica-node --check-config` and `kovanica-node network-tag` against
    that candidate config and **refuses to continue** on a mismatch, before the
    config is moved into place;

@@ -14,6 +14,7 @@
 #   -s, --seeds <HOSTS>     Comma-separated list of hostnames to override defaults
 #   -p, --port <PORT>       P2P port to probe (default: 8000)
 #   -t, --timeout <SECS>    TCP connect timeout in seconds (default: 5)
+#   -m, --min-healthy <N>   Minimum healthy seed IPs required to exit 0 (default: 2)
 #   --json                  Output results in JSON format
 #   -v, --verbose           Verbose output
 #   -h, --help              Show this help message
@@ -23,19 +24,19 @@ set -euo pipefail
 NETWORK="testnet"
 PORT="8000"
 TIMEOUT="5"
+MIN_HEALTHY="2"
 JSON_OUTPUT=0
 VERBOSE=0
 CUSTOM_SEEDS=""
 
+# One canonical bootstrap name per network. Each name is expected to carry one
+# A record per seed host, so the resolver returns every seed IP.
 TESTNET_DEFAULT_SEEDS=(
   "testnet.kovanica.online"
-  "seed1.kovanica.online"
 )
 
 MAINNET_DEFAULT_SEEDS=(
   "mainnet.kovanica.online"
-  "seed1.kovanica.online"
-  "seed3.kovanica.online"
 )
 
 usage() {
@@ -46,9 +47,10 @@ Usage: $(basename "$0") [options]
 
 Options:
   -n, --network <NET>     Network preset: 'testnet' (default) or 'mainnet'
-  -s, --seeds <HOSTS>     Comma-separated hostnames (e.g. seed1.example.com,seed2.example.com)
+  -s, --seeds <HOSTS>     Comma-separated hostnames (e.g. testnet.kovanica.online)
   -p, --port <PORT>       TCP P2P port to check (default: 8000)
   -t, --timeout <SECS>    Connection timeout in seconds (default: 5)
+  -m, --min-healthy <N>   Minimum healthy seed IPs required to exit 0 (default: 2)
   --json                  Output results as structured JSON
   -v, --verbose           Print verbose diagnostic logs
   -h, --help              Show this help text
@@ -65,6 +67,8 @@ while [[ $# -gt 0 ]]; do
       PORT="${2:?--port requires value}"; shift 2 ;;
     -t|--timeout)
       TIMEOUT="${2:?--timeout requires value}"; shift 2 ;;
+    -m|--min-healthy)
+      MIN_HEALTHY="${2:?--min-healthy requires value}"; shift 2 ;;
     --json)
       JSON_OUTPUT=1; shift ;;
     -v|--verbose)
@@ -75,6 +79,15 @@ while [[ $# -gt 0 ]]; do
       echo "Unknown option: $1" >&2; usage; exit 2 ;;
   esac
 done
+
+if ! [[ "$MIN_HEALTHY" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: --min-healthy must be a non-negative integer" >&2
+  exit 2
+fi
+if ! [[ "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
+  echo "ERROR: --port must be an integer in 1..65535" >&2
+  exit 2
+fi
 
 # Known Cloudflare IPv4 CIDR blocks (P2P cannot route through Cloudflare proxy)
 CF_CIDRS=(
@@ -133,10 +146,12 @@ else
 fi
 
 TOTAL_SEEDS=${#SEEDS[@]}
+TOTAL_IPS=0
+HEALTHY_IPS=0
+HEALTHY_HOSTS=0
 DNS_FAIL_COUNT=0
 CF_PROXY_COUNT=0
 TCP_FAIL_COUNT=0
-HEALTHY_COUNT=0
 
 RESULTS_JSON=()
 
@@ -147,6 +162,7 @@ if [[ "$JSON_OUTPUT" -eq 0 ]]; then
   echo "Network:    $NETWORK"
   echo "P2P Port:   $PORT"
   echo "Timeout:    ${TIMEOUT}s"
+  echo "Min healthy IPs: $MIN_HEALTHY"
   echo "Seeds:      ${SEEDS[*]}"
   echo "======================================================================"
 fi
@@ -156,12 +172,14 @@ for seed in "${SEEDS[@]}"; do
   [[ -z "$seed" ]] && continue
 
   resolved_ips=()
+  ip_entries=()
+  ip_display=()
   dns_status="ok"
-  cf_proxied="no"
-  tcp_status="failed"
-  error_msg=""
+  host_error=""
+  host_healthy_ips=0
+  ips_json="[]"
 
-  # 1. DNS Resolution
+  # 1. DNS Resolution: collect every A record, not just the first one.
   if command -v dig >/dev/null 2>&1; then
     while read -r line; do
       [[ -n "$line" ]] && resolved_ips+=("$line")
@@ -176,74 +194,92 @@ for seed in "${SEEDS[@]}"; do
     done < <(host -t A "$seed" 2>/dev/null | awk '/has address/ {print $NF}' || true)
   fi
 
+  # Deduplicate while preserving order.
+  if [[ ${#resolved_ips[@]} -gt 0 ]]; then
+    mapfile -t resolved_ips < <(printf '%s\n' "${resolved_ips[@]}" | awk '!seen[$0]++')
+  fi
+
   if [[ ${#resolved_ips[@]} -eq 0 ]]; then
     dns_status="unresolved"
-    error_msg="DNS query returned no A records"
+    host_error="DNS query returned no A records"
     DNS_FAIL_COUNT=$((DNS_FAIL_COUNT + 1))
   else
-    # 2. Check for Cloudflare Orange-Cloud Proxy
     for ip in "${resolved_ips[@]}"; do
+      TOTAL_IPS=$((TOTAL_IPS + 1))
+      ip_cf="no"
+      ip_tcp="unreachable"
+      ip_healthy="false"
+      ip_error=""
+
+      # 2. Cloudflare orange-cloud check.
       if is_cloudflare_ip "$ip"; then
-        cf_proxied="yes"
+        ip_cf="yes"
+        ip_tcp="skipped"
         CF_PROXY_COUNT=$((CF_PROXY_COUNT + 1))
-        error_msg="Resolves to Cloudflare proxy IP ($ip); must be grey-cloud DNS-only"
-        break
-      fi
-    done
-
-    # 3. Probe TCP P2P port
-    primary_ip="${resolved_ips[0]}"
-    if command -v nc >/dev/null 2>&1; then
-      if nc -z -w "$TIMEOUT" "$primary_ip" "$PORT" >/dev/null 2>&1; then
-        tcp_status="open"
+        ip_error="Cloudflare proxy IP; must be grey-cloud DNS-only"
       else
-        tcp_status="unreachable"
+        # 3. Probe TCP P2P port on every address, not only the first.
+        if command -v nc >/dev/null 2>&1; then
+          if nc -z -w "$TIMEOUT" "$ip" "$PORT" >/dev/null 2>&1; then
+            ip_tcp="open"
+          fi
+        elif timeout "$TIMEOUT" bash -c "</dev/tcp/$ip/$PORT" >/dev/null 2>&1; then
+          ip_tcp="open"
+        fi
+
+        if [[ "$ip_tcp" == "open" ]]; then
+          ip_healthy="true"
+          HEALTHY_IPS=$((HEALTHY_IPS + 1))
+          host_healthy_ips=$((host_healthy_ips + 1))
+        else
+          TCP_FAIL_COUNT=$((TCP_FAIL_COUNT + 1))
+          ip_error="TCP port $PORT unreachable"
+        fi
       fi
-    elif timeout "$TIMEOUT" bash -c "</dev/tcp/$primary_ip/$PORT" >/dev/null 2>&1; then
-      tcp_status="open"
-    else
-      tcp_status="unreachable"
-    fi
 
-    if [[ "$tcp_status" != "open" && -z "$error_msg" ]]; then
-      TCP_FAIL_COUNT=$((TCP_FAIL_COUNT + 1))
-      error_msg="TCP port $PORT unreachable on $primary_ip"
-    fi
+      if [[ -z "$host_error" && -n "$ip_error" ]]; then
+        host_error="$ip_error on $ip"
+      fi
+      ip_entries+=("{\"ip\":\"$ip\",\"cf_proxied\":\"$ip_cf\",\"tcp_port_$PORT\":\"$ip_tcp\",\"healthy\":$ip_healthy,\"error\":\"$ip_error\"}")
+      ip_display+=("$ip  cf-proxy=$ip_cf  tcp/$PORT=$ip_tcp${ip_error:+  ($ip_error)}")
+    done
+    ips_json="[$(IFS=,; printf '%s' "${ip_entries[*]}")]"
   fi
 
-  is_healthy="false"
-  if [[ "$dns_status" == "ok" && "$cf_proxied" == "no" && "$tcp_status" == "open" ]]; then
-    is_healthy="true"
-    HEALTHY_COUNT=$((HEALTHY_COUNT + 1))
+  if [[ "$host_healthy_ips" -gt 0 ]]; then
+    HEALTHY_HOSTS=$((HEALTHY_HOSTS + 1))
   fi
 
-  # Record JSON entry
-  ips_str=$(printf '"%s",' "${resolved_ips[@]}")
-  ips_str="[${ips_str%,}]"
-  RESULTS_JSON+=("{\"hostname\":\"$seed\",\"dns\":\"$dns_status\",\"ips\":$ips_str,\"cf_proxied\":\"$cf_proxied\",\"tcp_port_$PORT\":\"$tcp_status\",\"healthy\":$is_healthy,\"error\":\"$error_msg\"}")
+  RESULTS_JSON+=("{\"hostname\":\"$seed\",\"dns\":\"$dns_status\",\"healthy_ips\":$host_healthy_ips,\"ips\":$ips_json,\"error\":\"$host_error\"}")
 
   if [[ "$JSON_OUTPUT" -eq 0 ]]; then
     status_icon="[FAIL]"
-    if [[ "$is_healthy" == "true" ]]; then
+    if [[ "$host_healthy_ips" -gt 0 ]]; then
       status_icon="[PASS]"
     fi
-    printf "%-7s %-30s -> IPs: %-25s | CF-Proxy: %-3s | TCP %-4s: %-11s" \
-      "$status_icon" "$seed" "${resolved_ips[*]:-NONE}" "$cf_proxied" "$PORT" "$tcp_status"
-    if [[ -n "$error_msg" ]]; then
-      printf " (%s)" "$error_msg"
+    printf "%-7s %-32s -> %d/%d healthy IP(s)" \
+      "$status_icon" "$seed" "$host_healthy_ips" "${#resolved_ips[@]}"
+    if [[ -n "$host_error" ]]; then
+      printf " (%s)" "$host_error"
     fi
     echo ""
+    for line in "${ip_display[@]}"; do
+      printf "        %s\n" "$line"
+    done
   fi
 done
 
 if [[ "$JSON_OUTPUT" -eq 1 ]]; then
-  json_body=$(IFS=,; echo "${RESULTS_JSON[*]}")
+  json_body=$(IFS=,; printf '%s' "${RESULTS_JSON[*]}")
   cat <<EOF
 {
   "network": "$NETWORK",
   "port": $PORT,
+  "min_healthy": $MIN_HEALTHY,
   "total": $TOTAL_SEEDS,
-  "healthy": $HEALTHY_COUNT,
+  "healthy": $HEALTHY_HOSTS,
+  "total_ips": $TOTAL_IPS,
+  "healthy_ips": $HEALTHY_IPS,
   "dns_failures": $DNS_FAIL_COUNT,
   "cf_proxy_violations": $CF_PROXY_COUNT,
   "tcp_failures": $TCP_FAIL_COUNT,
@@ -252,10 +288,11 @@ if [[ "$JSON_OUTPUT" -eq 1 ]]; then
 EOF
 else
   echo "----------------------------------------------------------------------"
-  echo "Summary: $HEALTHY_COUNT/$TOTAL_SEEDS seeds healthy (DNS failures: $DNS_FAIL_COUNT, CF proxy violations: $CF_PROXY_COUNT, TCP unreachable: $TCP_FAIL_COUNT)"
+  echo "Summary: $HEALTHY_IPS/$TOTAL_IPS seed IP(s) healthy across $HEALTHY_HOSTS/$TOTAL_SEEDS host(s) (DNS failures: $DNS_FAIL_COUNT, CF proxy violations: $CF_PROXY_COUNT, TCP unreachable: $TCP_FAIL_COUNT)"
 fi
 
-if [[ "$HEALTHY_COUNT" -eq 0 && "$TOTAL_SEEDS" -gt 0 ]]; then
+if (( HEALTHY_IPS < MIN_HEALTHY )); then
+  echo "ERROR: only $HEALTHY_IPS healthy seed IP(s); need at least $MIN_HEALTHY" >&2
   exit 1
 fi
 

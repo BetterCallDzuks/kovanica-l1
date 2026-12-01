@@ -125,9 +125,8 @@ cp config.example.toml kovanica.toml
 # Network
 listen_addr = "0.0.0.0:8000"          # P2P port (must be publicly reachable)
 rpc_addr = "127.0.0.1:8545"           # JSON-RPC (bind to localhost only!)
-bootnodes = [
-    "seed1.kovanica.online:8000",           # testnet seed 1
-    "seed3.kovanica.online:8000"               # testnet seed 3
+dns_seeds = [
+    "testnet.kovanica.online:8000"          # every A record becomes a bootstrap peer
 ]
 
 # Validator
@@ -148,7 +147,7 @@ data_dir = "/var/lib/kovanica"
 export KOVANICA_LISTEN_ADDR=0.0.0.0:8000
 export KOVANICA_RPC_ADDR=127.0.0.1
 export KOVANICA_RPC_PORT=8545
-export KOVANICA_BOOTNODES="seed1.kovanica.online:8000,seed3.kovanica.online:8000"
+export KOVANICA_DNS_SEEDS="testnet.kovanica.online:8000"
 export KOVANICA_DATA_DIR="/var/lib/kovanica"
 export KOVANICA_VALIDATOR_KEY="/path/to/validator.key"
 export KOVANICA_RUN_VALIDATOR=true
@@ -172,7 +171,7 @@ export KOVANICA_RUN_VALIDATOR=true
 
 ```bash
 # Get testnet KVNC from faucet first
-curl -X POST https://seed3.kovanica.online/faucet \
+curl -X POST https://faucet-testnet.kovanica.online/faucet \
   -H "Content-Type: application/json" \
   -d '{"address": "kvnc<your-address>dag"}'
 
@@ -180,7 +179,7 @@ curl -X POST https://seed3.kovanica.online/faucet \
 kovanica-cli stake \
   --keystore /path/to/validator.keystore \
   --amount 50000000000000 \
-  --chain-id 4 \
+  --chain-id 2 \
   --rpc-url http://127.0.0.1:8545
 ```
 
@@ -192,7 +191,7 @@ kovanica-cli delegate \
   --keystore /path/to/delegator.keystore \
   --validator <validator-address> \
   --amount 50000000000000 \
-  --chain-id 4
+  --chain-id 2
 ```
 
 ---
@@ -352,21 +351,21 @@ Thresholds match `ops/prometheus/alerts.yml`.
 
 | Parameter | Value |
 |-----------|-------|
-| **Chain ID** | `4` |
+| **Chain ID** | `2` |
 | **RPC endpoint** | `http://<your-ip>:8545` (local) / `https://rpc-testnet.kovanica.online/rpc` (public) |
 | **Explorer** | `https://explorer.kovanica.online` |
-| **Faucet** | `https://faucet.kovanica.online` (UI) / `https://seed3.kovanica.online/faucet` (JSON API), 10 KVNC lifetime cap |
-| **Seed nodes** | `seed1.kovanica.online:8000`, `seed3.kovanica.online:8000` (for mainnet DNS seed requirements, see `docs/SEED-DNS-AUDIT.md`) |
+| **Faucet** | `https://faucet-testnet.kovanica.online` (UI and JSON API), 10 KVNC lifetime cap |
+| **Seed nodes** | `testnet.kovanica.online:8000` (the name resolves to every seed; for mainnet DNS seed requirements, see `docs/SEED-DNS-AUDIT.md`) |
 | **Genesis file** | Distributed by coordinators |
 
 ### 8.1 Get Test KVNC
 
 ```bash
 # Via CLI
-kovanica-cli faucet --address kvnc<your-address>dag --chain-id 4
+kovanica-cli faucet --address kvnc<your-address>dag --chain-id 2
 
 # Via HTTP
-curl -X POST https://seed3.kovanica.online/faucet \
+curl -X POST https://faucet-testnet.kovanica.online/faucet \
   -H "Content-Type: application/json" \
   -d '{"address": "kvnc<your-address>dag"}'
 ```
@@ -396,7 +395,7 @@ curl -X POST https://seed3.kovanica.online/faucet \
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `connection refused` | RPC not bound | Check `rpc_addr = "127.0.0.1:8545"` and firewall |
-| `chain_id mismatch` | Wrong chain ID | Use `--chain-id 4` for testnet |
+| `chain_id mismatch` | Wrong chain ID | Use `--chain-id 2` for testnet |
 | `nonce too low` | Stale local state | Restart node to resync |
 
 ### 9.4 Validator Not Producing Blocks

@@ -214,19 +214,17 @@ Operational infrastructure must conform strictly to [`docs/MAINNET-RUNBOOK.md`](
 
 ### 5.1 Seed Node Deployment & Diversity
 
-- [ ] **Independent Seed Nodes:** At least 3 dedicated seed nodes deployed across diverse geographic regions and cloud providers:
-  - `seed1.kovanica.online` (EU Central - Frankfurt)
-  - `seed3.kovanica.online` (AP Southeast - Singapore)
-  - `mainnet.kovanica.online` (Primary round-robin / anycast alias)
+- [ ] **Independent Seed Nodes:** At least 3 dedicated seed nodes deployed on distinct hosts across diverse geographic regions and cloud providers. Each host gets its own grey-cloud A record under the canonical name:
+  - `mainnet.kovanica.online` → 3+ A records (one per seed host)
+  - `seed.mainnet.kovanica.online` if the bare name must stay a web surface
 - [ ] **Cloudflare DNS-Only (Grey-Cloud):** DNS records for seeds must be **DNS-only** (grey-cloud in Cloudflare). Orange-cloud proxying of P2P TCP port 8000 is strictly prohibited.
-- [ ] **DNS Resolution Verification:**
+- [ ] **DNS Resolution Verification:** every address of the canonical name must answer on TCP 8000:
   ```bash
-  dig +short seed1.kovanica.online
-  dig +short seed3.kovanica.online
-  dig +short mainnet.kovanica.online
+  dig +short mainnet.kovanica.online        # expect 3+ A records
+  ./scripts/check-dns-seeds.sh --network mainnet --min-healthy 2
   ```
 - [ ] **Persistent Libp2p Keys:** Seed identity keys (`p2p.key`) generated and backed up securely.
-- [ ] **Bootnodes Configured:** Multiaddrs collected and supplied via `KOVANICA_BOOTNODES` (never hardcoded in source code defaults).
+- [ ] **Bootnodes Configured:** Supply the canonical name via `KOVANICA_DNS_SEEDS` (preferred; every A record becomes a peer) or explicit multiaddrs via `KOVANICA_BOOTNODES` (never hardcoded in source code defaults).
 
 ### 5.2 Firewall & Port Hardening Matrix
 
@@ -242,9 +240,8 @@ Verify that iptables/ufw/cloud security group policies enforce the following por
 
 - [ ] **Port Ingress Testing:** Run reachability checks from an external testing host:
   ```bash
-  # P2P port 8000 MUST be reachable on all seeds and public nodes
-  nc -zvw3 seed1.kovanica.online 8000
-  nc -zvw3 seed3.kovanica.online 8000
+  # P2P port 8000 MUST be reachable on every resolved seed IP and public node
+  for ip in $(dig +short mainnet.kovanica.online); do nc -zvw3 "$ip" 8000; done
 
   # RPC and metrics ports MUST NOT be accessible on public IPs of nodes
   nc -zvw3 <node-ip> 8545 && echo "CRITICAL: Port 8545 open to public!"

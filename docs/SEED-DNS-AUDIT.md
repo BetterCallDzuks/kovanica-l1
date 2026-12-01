@@ -8,29 +8,49 @@
 
 ## 1. Seed Node DNS Records
 
-### Simplified Architecture: One Seed Per Network
+### Multi-seed architecture (3+ seeds per network)
 
 | Network | Record | Type | Value | TTL | Notes |
 |---------|--------|------|-------|-----|-------|
-| **Testnet** | `testnet.kovanica.online` | A | `seed1.kovanica.online` | 300 | Single testnet seed, VPS#1 |
-| **Mainnet** | `mainnet.kovanica.online` | A | `<mainnet-bare-metal-IP>` | 300 | Single mainnet seed, bare metal |
+| **Testnet** | `testnet.kovanica.online` | A | 3+ seed IPs (one A record per host) | 300 | Canonical bootstrap; grey-cloud only |
+| **Testnet** | `seed.kovanica.online` | A | dynamic seeder zone | 60 | Crawler-refreshed; grey-cloud only |
+| **Mainnet** | `mainnet.kovanica.online` | A | 3+ seed IPs (one A record per host) | 300 | Canonical bootstrap; grey-cloud only |
+| **Mainnet** | `seed.kovanica.online` | A | dynamic seeder zone | 60 | Shared seeder; grey-cloud only |
 
 **Critical:** These must be **DNS-only (grey-cloud)** records in Cloudflare — **no orange-cloud proxy**. P2P traffic is plaintext TCP on port 8000 and will not work through Cloudflare's HTTP proxy.
 
-### Legacy aliases (deprecated)
+> **Naming conflict:** `testnet.kovanica.online` currently serves the web portal
+> and `mainnet.kovanica.online` is an orange-cloud web surface. If they stay web
+> names, use `seed.testnet.kovanica.online` / `seed.mainnet.kovanica.online` for
+> P2P instead. This is an open decision; see `docs/LAUNCH-READINESS-5D.md` §3.1.
+
+### Legacy aliases (retired)
 
 | Record | Type | Value | Notes |
 |--------|------|-------|-------|
-| `seed1.kovanica.online` | CNAME | `testnet.kovanica.online` | Deprecated alias |
-| `seed3.kovanica.online` | CNAME | `testnet.kovanica.online` | Deprecated alias |
-| `seed1.kovanica.io` | CNAME | `mainnet.kovanica.online` | Future mainnet branding |
-| `seed3.kovanica.io` | CNAME | `mainnet.kovanica.online` | |
+| `seed1.kovanica.online` | — | — | Retired 2026-11-30; do not recreate |
+| `seed3.kovanica.online` | — | — | Retired; do not recreate |
+| `seed1.kovanica.io` | — | — | Legacy; do not use |
+| `seed3.kovanica.io` | — | — | Legacy; do not use |
 
-All validator and regular nodes should configure their `bootnodes` / `KOVANICA_BOOTNODES` to point to:
-- **Testnet**: `testnet.kovanica.online:8000`
-- **Mainnet**: `mainnet.kovanica.online:8000`
+All validator and regular nodes should configure the canonical name through
+`dns_seeds`:
 
-The single seed node per network acts as the bootstrap entry point; all other nodes connect to it and then peer with each other via Kademlia/Gossipsub. For mainnet launch, provision **3+ kovanica-native DNS-only (grey-cloud) seed records** (e.g. `seed1..3.kovanica.io` or dedicated mainnet `KOVANICA_BOOTNODES` hostnames) resolving directly to distinct seed IPs on TCP 8000.
+```bash
+# Testnet
+KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000
+# Mainnet
+KOVANICA_DNS_SEEDS=mainnet.kovanica.online:8000
+```
+
+`dns_seeds` is preferred over `bootnodes` for the canonical name: the node
+resolves **every** A record and adds one bootstrap peer per address. One dead
+seed therefore does not stop bootstrap. `bootnodes` remains available for
+explicit `host:port` or multiaddr entries.
+
+Testnet and mainnet both need **3+ seed hosts on distinct machines/regions**,
+each with a grey-cloud A record under the canonical name. Do not point peers at
+a single numeric address or at a name that resolves to only one IP.
 
 ---
 
@@ -110,10 +130,12 @@ The console is the interactive site. The explorer stays read-only. Browser calls
 
 Before testnet launch:
 
-- [ ] `dig +short testnet.kovanica.online` → returns VPS#1 IP (seed1.kovanica.online, not Cloudflare IP)
-- [ ] `dig +short mainnet.kovanica.online` → returns mainnet bare metal IP
-- [ ] `nc -zv testnet.kovanica.online 8000` → connects successfully (plaintext TCP)
-- [ ] `nc -zv mainnet.kovanica.online 8000` → connects successfully (plaintext TCP)
+- [ ] `dig +short testnet.kovanica.online` → returns **at least 2** A records (target 3), none a Cloudflare proxy IP
+- [ ] `dig +short mainnet.kovanica.online` → returns **at least 2** A records (target 3), none a Cloudflare proxy IP
+- [ ] `./scripts/check-dns-seeds.sh --network testnet --min-healthy 2` → exit 0
+- [ ] `./scripts/check-dns-seeds.sh --network mainnet --min-healthy 2` → exit 0
+- [ ] `for ip in $(dig +short testnet.kovanica.online); do nc -zv "$ip" 8000; done` → connects on **each** resolved seed IP (plaintext TCP)
+- [ ] `for ip in $(dig +short mainnet.kovanica.online); do nc -zv "$ip" 8000; done` → connects on **each** resolved seed IP
 - [ ] `curl -I https://explorer.kovanica.online` → returns 200, Cloudflare headers present
 - [ ] `curl -I https://explorer.kovanica.online/rpc` → 404 (no RPC on explorer)
 - [ ] SSL Labs grade: A+ for all subdomains
@@ -191,9 +213,9 @@ services:
     network_mode: host
     environment:
       KOVANICA_LISTEN_ADDR: "0.0.0.0:8000"
-      KOVANICA_BOOTNODES: "testnet.kovanica.online:8000"
+      KOVANICA_DNS_SEEDS: "testnet.kovanica.online:8000"
       KOVANICA_MAX_PEERS: "50"
-      KOVANICA_RPC_AUTH: "disable"
+      # KOVANICA_RPC_AUTH: set a bearer token; never disable on a public host
       KOVANICA_RPC_RATE_LIMIT_PER_MIN: "0"
       RUST_LOG: "info"
     volumes:
@@ -220,12 +242,12 @@ volumes:
 
 ### Phase 1: Seed Nodes (T-2 weeks)
 1. [ ] Domain `kovanica.online` already registered ✅
-2. [ ] Provision 1 bare-metal server for testnet seed (`testnet.kovanica.online`)
-3. [ ] Deploy testnet seed node with `docker-compose.seed.yml`
-4. [ ] Add DNS A record for `testnet.kovanica.online` (DNS-only, no proxy)
-5. [ ] Verify P2P connectivity: `nc -zv testnet.kovanica.online 8000`
-6. [ ] Add seed node to `KOVANICA_BOOTNODES` in genesis config
-7. [ ] For mainnet: provision 1 bare-metal server, add `mainnet.kovanica.online` A record
+2. [ ] Provision **3+** seed hosts for testnet (distinct machines/regions)
+3. [ ] Deploy the seed node on each host with `docker-compose.seed.yml`
+4. [ ] Add **3+** grey-cloud A records under `testnet.kovanica.online` (TTL 300)
+5. [ ] Verify every address: `./scripts/check-dns-seeds.sh --network testnet --min-healthy 2`
+6. [ ] Configure peers with `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000`
+7. [ ] For mainnet: provision **3+** seed hosts and add 3+ A records under `mainnet.kovanica.online`
 
 ### Phase 2: Genesis Ceremony (T-1 week, Hybrid PoW + GHOSTDAG, NoStake82M)
 1. [ ] Collect bootstrap seed public keys (zero stake) via PR

@@ -103,10 +103,10 @@ fi
 conf="$TMP/run-ok/home/kovanica.toml"
 if grep -q '^chain_id = 2$' "$conf" \
    && grep -q "^treasury_address = \"$TREASURY\"\$" "$conf" \
-   && grep -q '^bootnodes = \["seed1.kovanica.online:8000"\]$' "$conf"; then
-    pass "config targets kovanica-testnet with the recorded treasury and seed1"
+   && grep -q '^bootnodes = \["testnet.kovanica.online:8000"\]$' "$conf"; then
+    pass "config targets kovanica-testnet with the recorded treasury and canonical seed"
 else
-    fail "config targets kovanica-testnet with seed1"
+    fail "config targets kovanica-testnet with the canonical seed"
     sed 's/^/    | /' "$conf"
 fi
 

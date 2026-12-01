@@ -2,48 +2,72 @@
 
 **Network:** kovanica-testnet (chain ID 2). Node release: `v0.3.0-node`.
 **Network Tag:** `2-24cdb5fadd98b207`
-**Topology:** seed1-only host (seed2 and seed3 are retired as hosts; seed3 / seed-extra remain only as bootstrap identities in genesis)
-**External peers:** bootstrap at `seed1.kovanica.online:8000` only. Use that DNS name. Do not configure a numeric address.
+**Topology:** 3+ seed hosts behind one grey-cloud DNS name (target; no hosts are live as of 2026-11-30)
+**External peers:** bootstrap at `testnet.kovanica.online:8000`. The name resolves to every seed IP; nodes try each address.
 **P2P:** TCP 8000, libp2p swarm
-**RPC:** 8545 (loopback-only)
+**RPC:** 8545 (loopback-only on seeds)
+
+> **Status (2026-11-30):** The old `seed1` host was not project-owned and is
+> gone; the public testnet is down. The replacement fleet is **not ordered**
+> yet. See `docs/LAUNCH-READINESS-5D.md` §3.2. The names below are the target
+> scheme, not a live inventory.
+>
+> **DNS conflict:** `testnet.kovanica.online` currently serves the web portal.
+> If it stays the portal, use `seed.testnet.kovanica.online:8000` for P2P. See
+> `docs/LAUNCH-READINESS-5D.md` §3.1.
 
 ## Seed nodes
 
-| # | Hostname | Resolved IP | Role | Key/Config |
+| # | Hostname | Records | Role | Key/Config |
 |---|---|---|---|---|
-| 0 | `testnet.kovanica.online` | `<seed1-host>` | Canonical bootstrap entry | `kovanica.env` |
-| 1 | `seed1.kovanica.online` | `<seed1-host>` | Seed instance 1 (active host) | `seed1.env` |
-| 3 | `seed3.kovanica.online` | `<seed3-host>` | Retired host (genesis bootstrap identity only) | `seed3.env` |
+| — | `testnet.kovanica.online` | 3+ A records (one per seed), grey-cloud | Canonical bootstrap entry; resolves to every seed | — |
+| 1 | `seed1.testnet.kovanica.online` | A (optional label) | Seed instance 1 | `seed1.env` |
+| 2 | `seed2.testnet.kovanica.online` | A (optional label) | Seed instance 2 | `seed2.env` |
+| 3 | `seed3.testnet.kovanica.online` | A (optional label) | Seed instance 3 | `seed3.env` |
 
 **All seed nodes run with `mine=0 faucet=0 operator=0 allow_reset=0`.**
 
-## Topology Note
+## Topology note
 
-Host topology is seed1-only. Live P2P seed services run exclusively on seed1 (`seed1.kovanica.online` / `testnet.kovanica.online`). Seed3 is no longer an active host.
+Peers only need `testnet.kovanica.online:8000`. It must return one A record per
+seed host, on distinct hosts and ideally distinct regions. A node adds every
+resolved address as a bootstrap peer, so one dead seed does not stop bootstrap.
+There is no `seed1`-only topology and no `seed1.kovanica.online` public alias.
 
-## Automated Diagnostics & Reachability Probe
+`seed.kovanica.online` is the dynamic DNS seeder zone (RFC 1035), refreshed by
+the crawler. It is a discovery fallback, not the canonical bootstrap entry.
 
-Seed DNS resolution (grey-cloud, no Cloudflare HTTP proxy) and TCP port 8000 P2P reachability are verified using `scripts/check-dns-seeds.sh`:
+## Automated diagnostics & reachability probe
+
+Seed DNS resolution (grey-cloud, no Cloudflare HTTP proxy) and TCP port 8000 P2P
+reachability are verified per resolved IP using `scripts/check-dns-seeds.sh`:
 
 ```bash
-# Run full testnet DNS & P2P audit
-./scripts/check-dns-seeds.sh --network testnet
+# Full testnet audit; exits non-zero below two healthy seed IPs
+./scripts/check-dns-seeds.sh --network testnet --min-healthy 2
 
-# Output structured JSON report
+# Structured JSON report
 ./scripts/check-dns-seeds.sh --network testnet --json
 
-# Probe specific seeds with custom timeout
-./scripts/check-dns-seeds.sh -s testnet.kovanica.online,seed1.kovanica.online -p 8000 -t 3
+# DNS-only audit of every A record
+python3 ops/seed_audit.py --network testnet
+
+# Probe specific names with a custom timeout
+./scripts/check-dns-seeds.sh -s testnet.kovanica.online -p 8000 -t 3
 ```
 
 Diagnostic audit criteria:
-1. **DNS Resolution**: Hostname resolves to valid A record IPv4 addresses.
-2. **Cloudflare Grey-Cloud**: Resolved IPs do not fall within Cloudflare proxy CIDRs.
-3. **P2P Port Reachability**: TCP port 8000 responds to connection handshake.
+
+1. **DNS resolution:** the bootstrap name returns every expected A record.
+2. **Cloudflare grey-cloud:** no resolved IP falls within a Cloudflare proxy CIDR.
+3. **P2P reachability:** TCP port 8000 answers on **each** seed IP, not only the
+   first one.
+4. **Threshold:** the script exits non-zero when fewer than `--min-healthy`
+   (default 2) seed IPs are healthy.
 
 ## Operations
 
-### Systemd Services
+### Systemd services
 
 Kovanica seed nodes use standard systemd services from `ops/systemd/`:
 
@@ -58,7 +82,7 @@ sudo systemctl enable --now kovanica-seed@1.service
 sudo journalctl -u kovanica-seed@1.service -f
 ```
 
-### Automated Fleet Cutover
+### Automated fleet cutover
 
 To migrate from legacy `kvnc-*` services and paths to standard `kovanica-*`:
 
@@ -73,6 +97,7 @@ sudo bash scripts/cutover-vps-systemd.sh --execute
 > **Ops note (unit & env naming):** Seed systemd units and wrapper scripts must use `kovanica-*` unit names (`kovanica-node.service` or `kovanica-seed@<N>.service`) and `KOVANICA_*` environment variables, with checkout path `/root/Projects/kovanica` (or `${KOVANICA_ROOT}`).
 
 ### Health checks
+
 ```bash
 curl -s http://127.0.0.1:8545/health
 curl -s -X POST http://127.0.0.1:8545/rpc \
@@ -81,13 +106,18 @@ curl -s -X POST http://127.0.0.1:8545/rpc \
 ```
 
 ### DNS
-- `testnet.kovanica.online` → `<seed1-host>` (A record, grey cloud)
-- `seed1.kovanica.online` → `<seed1-host>` (A record, grey cloud)
-- `seed3.kovanica.online` → `<seed3-host>` (retired host record)
-- For mainnet DNS seed requirements (3+ kovanica-native DNS-only seed records), see [docs/SEED-DNS-AUDIT.md](SEED-DNS-AUDIT.md).
+
+- `testnet.kovanica.online` → 3+ A records, one per seed (grey cloud, TTL 300)
+- `seed.kovanica.online` → dynamic seeder zone (grey cloud)
+- `seedN.testnet.kovanica.online` → optional per-host labels; peers never need them
+- No `seed1.kovanica.online` alias. Legacy `seed1`/`seed3` names are retired.
+
+For mainnet DNS seed requirements, see [docs/SEED-DNS-AUDIT.md](SEED-DNS-AUDIT.md).
 
 ### Binaries
-- seed1 host: `/usr/local/bin/kovanica-node`
+
+- seed hosts: `/usr/local/bin/kovanica-node`
 
 ### Data dirs
+
 - `/var/lib/kovanica` (node daemon) or `/var/lib/kovanica-seed<N>` (seed instances), owned by `kovanica:kovanica` (0750).

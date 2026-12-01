@@ -5902,6 +5902,57 @@ fn network_tag_from_config(config: &NodeConfig) -> Result<String> {
     Ok(build_network_config(config)?.network_id.tag())
 }
 
+/// Resolve a `host` or `host:port` seed into one multiaddr per address record.
+///
+/// Every distinct address becomes a bootstrap peer, not just the first one. That
+/// is what makes bootstrap resilient: libp2p dials each bootstrap node, so one
+/// dead seed does not stop a joining node. Resolution failures are returned to
+/// the caller so it can log them with the seed name.
+fn resolve_seed_addrs_with<F>(seed: &str, resolve: F) -> std::io::Result<Vec<Multiaddr>>
+where
+    F: FnOnce(&str) -> std::io::Result<Vec<std::net::SocketAddr>>,
+{
+    let seed = seed.trim();
+    if seed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (host, port) = match seed.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().unwrap_or(8000)),
+        None => (seed, 8000),
+    };
+    // `ToSocketAddrs` needs brackets around an IPv6 literal; `to_multiaddr`
+    // accepts the unbracketed form.
+    let host_port = if host.parse::<std::net::Ipv6Addr>().is_ok() {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
+    let addrs = resolve(&host_port)?;
+    let mut out = Vec::new();
+    for saddr in addrs {
+        let maddr_str = match saddr {
+            std::net::SocketAddr::V4(v4) => format!("{}:{}", v4.ip(), v4.port()),
+            // `to_multiaddr` splits on the last `:` and parses the host as an
+            // `Ipv6Addr`, so an unbracketed `addr:port` is the form it expects.
+            std::net::SocketAddr::V6(v6) => format!("{}:{}", v6.ip(), v6.port()),
+        };
+        if let Ok(maddr) = to_multiaddr(&maddr_str) {
+            if !out.contains(&maddr) {
+                out.push(maddr);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Resolve a DNS seed with the system resolver.
+fn resolve_seed_addrs(seed: &str) -> std::io::Result<Vec<Multiaddr>> {
+    use std::net::ToSocketAddrs;
+    resolve_seed_addrs_with(seed, |host_port| {
+        host_port.to_socket_addrs().map(|iter| iter.collect())
+    })
+}
+
 /// Build the [`NetworkConfig`] from the node configuration.
 fn build_network_config(config: &NodeConfig) -> Result<NetworkConfig> {
     let listen = to_multiaddr(&config.listen_addr)?;
@@ -5914,29 +5965,21 @@ fn build_network_config(config: &NodeConfig) -> Result<NetworkConfig> {
         }
     }
 
-    // Dynamic DNS seed resolution for bootstrap peer discovery
+    // Dynamic DNS seed resolution for bootstrap peer discovery. A seed name with
+    // several A/AAAA records contributes one bootstrap peer per address.
+    let mut dns_seed_ips = 0usize;
     for seed in &config.dns_seeds {
-        use std::net::ToSocketAddrs;
         let seed = seed.trim();
         if seed.is_empty() {
             continue;
         }
-        let (host, default_port) = match seed.split_once(':') {
-            Some((h, p)) => (h, p.parse::<u16>().unwrap_or(8000)),
-            None => (seed, 8000),
-        };
-        match format!("{host}:{default_port}").to_socket_addrs() {
+        match resolve_seed_addrs(seed) {
             Ok(addrs) => {
-                for saddr in addrs {
-                    let maddr_str = match saddr {
-                        std::net::SocketAddr::V4(v4) => format!("{}:{}", v4.ip(), v4.port()),
-                        std::net::SocketAddr::V6(v6) => format!("[{}]:{}", v6.ip(), v6.port()),
-                    };
-                    if let Ok(maddr) = to_multiaddr(&maddr_str) {
-                        if !bootstrap_nodes.contains(&maddr) {
-                            info!(%maddr, seed = %seed, "discovered bootstrap peer via DNS seed");
-                            bootstrap_nodes.push(maddr);
-                        }
+                for maddr in addrs {
+                    if !bootstrap_nodes.contains(&maddr) {
+                        info!(%maddr, seed = %seed, "discovered bootstrap peer via DNS seed");
+                        bootstrap_nodes.push(maddr);
+                        dns_seed_ips += 1;
                     }
                 }
             }
@@ -5944,6 +5987,12 @@ fn build_network_config(config: &NodeConfig) -> Result<NetworkConfig> {
                 warn!(seed = %seed, error = %e, "DNS seed resolution failed or host unreachable");
             }
         }
+    }
+    if !config.dns_seeds.is_empty() && dns_seed_ips < 2 {
+        warn!(
+            resolved = dns_seed_ips,
+            "DNS seeds resolved to fewer than two addresses; bootstrap has no seed failover"
+        );
     }
 
     Ok(NetworkConfig {
@@ -7159,6 +7208,47 @@ mod tests {
             "/ip4/0.0.0.0/tcp/8000"
         );
         assert!(to_multiaddr("not-an-address").is_err());
+    }
+
+    #[test]
+    fn dns_seed_expands_every_address_record() {
+        use std::net::SocketAddr;
+        let addrs: Vec<SocketAddr> = vec![
+            "203.0.113.10:8000".parse().unwrap(),
+            "203.0.113.11:8000".parse().unwrap(),
+            "203.0.113.10:8000".parse().unwrap(),
+        ];
+        let out = resolve_seed_addrs_with("testnet.kovanica.online:8000", |host_port| {
+            assert_eq!(host_port, "testnet.kovanica.online:8000");
+            Ok(addrs.clone())
+        })
+        .expect("resolve");
+        assert_eq!(
+            out.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            vec![
+                "/ip4/203.0.113.10/tcp/8000".to_string(),
+                "/ip4/203.0.113.11/tcp/8000".to_string(),
+            ],
+            "each distinct A record must become a bootstrap peer"
+        );
+    }
+
+    #[test]
+    fn dns_seed_defaults_to_port_8000() {
+        let out = resolve_seed_addrs_with("testnet.kovanica.online", |host_port| {
+            assert_eq!(host_port, "testnet.kovanica.online:8000");
+            Ok(vec!["203.0.113.12:8000".parse().unwrap()])
+        })
+        .expect("resolve");
+        assert_eq!(out[0].to_string(), "/ip4/203.0.113.12/tcp/8000");
+    }
+
+    #[test]
+    fn empty_dns_seed_resolves_to_nothing() {
+        let out =
+            resolve_seed_addrs_with("  ", |_| panic!("empty seed must not reach the resolver"))
+                .expect("resolve");
+        assert!(out.is_empty());
     }
 
     #[test]
