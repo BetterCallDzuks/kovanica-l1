@@ -1,0 +1,26 @@
+# Example inventory. Copy to inventory.yml (gitignored) and fill in real hosts
+# only after the fleet in docs/LAUNCH-READINESS-5D.md section 3.2 is approved.
+# Do not commit real IPs, hostnames or secrets.
+
+all:
+  children:
+    testnet:
+      hosts: {}
+      # kvnc-t-seed-1:
+      #   ansible_host: 203.0.113.10
+      #   region: de
+      #   role: seed
+      # kvnc-t-seed-2:
+      #   ansible_host: 203.0.113.11
+      #   region: fr
+      #   role: seed
+      # kvnc-t-seed-3:
+      #   ansible_host: 203.0.113.12
+      #   region: uk
+      #   role: seed
+      # kvnc-t-svc:
+      #   ansible_host: 203.0.113.13
+      #   region: lt
+      #   role: services
+    mainnet:
+      hosts: {}

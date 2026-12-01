@@ -105,3 +105,7 @@ scratch/
 .agents/
 ORIGINAL_REQUEST.md
 
+
+# Provisioning secrets (never commit real inventories)
+ops/provision/inventory.yml
+ops/provision/inventory.vault.yml
