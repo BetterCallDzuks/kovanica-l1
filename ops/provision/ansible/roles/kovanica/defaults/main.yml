@@ -1,0 +1,15 @@
+---
+kovanica_version: "0.3.0"
+kovanica_chain_id: 2
+kovanica_data_dir: "/var/lib/kovanica"
+kovanica_config_dir: "/etc/kovanica"
+kovanica_binary: "/usr/local/bin/kovanica-node"
+kovanica_release_base: "https://github.com/BetterCallDzuks/kovanica-l1/releases/download"
+kovanica_node_user: kovanica
+kovanica_node_group: kovanica
+kovanica_listen_addr: "0.0.0.0:8000"
+kovanica_rpc_addr: "127.0.0.1"
+kovanica_rpc_port: 8545
+kovanica_dns_seeds: "testnet.kovanica.online:8000,seed.kovanica.online:8000"
+kovanica_run_validator: false
+kovanica_mining_enabled: false

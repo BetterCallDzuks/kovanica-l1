@@ -1,0 +1,5 @@
+---
+kovanica_user: kovanica
+kovanica_ssh_port: 22
+kovanica_ufw_allowed_tcp: [22, 80, 443, 8000]
+kovanica_timezone: UTC

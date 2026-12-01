@@ -1,0 +1,45 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - chrony
+      - curl
+      - fail2ban
+      - jq
+      - ufw
+      - unattended-upgrades
+    state: present
+    update_cache: true
+
+- name: Create kovanica user
+  ansible.builtin.user:
+    name: "{{ kovanica_user }}"
+    groups: sudo,adm
+    shell: /bin/bash
+    create_home: true
+
+- name: Harden SSH
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-kovanica.conf
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+    mode: "0644"
+  notify: restart ssh
+
+- name: Allow required TCP ports
+  ansible.builtin.command: ufw allow {{ item }}/tcp
+  loop: "{{ kovanica_ufw_allowed_tcp }}"
+  changed_when: false
+
+- name: Enable UFW
+  ansible.builtin.command: ufw --force enable
+  changed_when: false
+
+- name: Enable unattended upgrades
+  ansible.builtin.service:
+    name: unattended-upgrades
+    enabled: true
+    state: started
