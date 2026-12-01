@@ -1,0 +1,39 @@
+---
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Create web root
+  ansible.builtin.file:
+    path: "{{ kovanica_nginx_web_root }}"
+    state: directory
+    mode: "0755"
+
+- name: Deploy base nginx config
+  ansible.builtin.copy:
+    dest: /etc/nginx/sites-available/kovanica
+    content: |
+      server {
+          listen 80 default_server;
+          listen [::]:80 default_server;
+          server_name _;
+          root {{ kovanica_nginx_web_root }};
+          location / { try_files $uri $uri/ =404; }
+          location /rpc { proxy_pass http://{{ kovanica_nginx_rpc_upstream }}; }
+      }
+    mode: "0644"
+  notify: reload nginx
+
+- name: Enable site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/kovanica
+    dest: /etc/nginx/sites-enabled/kovanica
+    state: link
+  notify: reload nginx
+
+- name: Ensure nginx running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

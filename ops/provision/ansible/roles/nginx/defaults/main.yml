@@ -1,0 +1,4 @@
+---
+kovanica_nginx_domains: []
+kovanica_nginx_web_root: /var/www/kovanica
+kovanica_nginx_rpc_upstream: "127.0.0.1:8545"

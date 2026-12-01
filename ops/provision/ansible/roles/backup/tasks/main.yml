@@ -1,0 +1,26 @@
+---
+- name: Create backup directory
+  ansible.builtin.file:
+    path: "{{ kovanica_backup_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Install backup script
+  ansible.builtin.copy:
+    dest: /usr/local/bin/kovanica-backup.sh
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      stamp=$(date -u +%Y%m%dT%H%M%SZ)
+      out="{{ kovanica_backup_dir }}/kovanica-${stamp}.tar.gz"
+      tar -czf "$out" {{ kovanica_backup_targets | join(' ') }}
+      find "{{ kovanica_backup_dir }}" -name 'kovanica-*.tar.gz' -mtime +{{ kovanica_backup_retention_days }} -delete
+
+- name: Schedule daily backup
+  ansible.builtin.cron:
+    name: kovanica daily backup
+    minute: "0"
+    hour: "3"
+    job: /usr/local/bin/kovanica-backup.sh
+    state: present

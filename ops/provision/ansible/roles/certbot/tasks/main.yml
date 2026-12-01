@@ -1,0 +1,16 @@
+---
+- name: Install certbot
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+
+- name: Obtain certificates
+  ansible.builtin.command: >
+    certbot --nginx -n --agree-tos
+    -m {{ kovanica_certbot_email }}
+    -d {{ item }}
+  loop: "{{ kovanica_certbot_domains }}"
+  when: kovanica_certbot_email | length > 0 and (kovanica_certbot_domains | length > 0)
+  changed_when: true
