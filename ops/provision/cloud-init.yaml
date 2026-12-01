@@ -1,0 +1,38 @@
+#cloud-config
+# Generic first-boot bootstrap for an Ubuntu 24.04 Kovanica host.
+# Replace the SSH key and review the firewall rules before use.
+
+users:
+  - name: kovanica
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: [sudo, adm]
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA...replace-me
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - chrony
+  - curl
+  - fail2ban
+  - jq
+  - ufw
+  - unattended-upgrades
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-kovanica.conf
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+
+runcmd:
+  - systemctl enable --now unattended-upgrades
+  - ufw default deny incoming
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw allow 8000/tcp
+  - ufw --force enable
