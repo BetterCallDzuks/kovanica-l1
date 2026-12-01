@@ -1,0 +1,11 @@
+---
+# Kovanica host provisioning (Day 2). Skeleton: runs only the roles that are
+# safe on a generic Ubuntu 24.04 host. Fleet-specific inventory is supplied via
+# ops/provision/inventory.yml (gitignored) once hosting is approved.
+- name: Provision Kovanica hosts
+  hosts: all
+  become: true
+  roles:
+    - common
+    - kovanica
+  tags: [provision]
