@@ -1,0 +1,6 @@
+---
+kovanica_backup_dir: /var/backups/kovanica
+kovanica_backup_retention_days: 14
+kovanica_backup_targets:
+  - /var/lib/kovanica
+  - /etc/kovanica

@@ -1,0 +1,4 @@
+---
+kovanica_certbot_email: ""
+kovanica_certbot_domains: []
+kovanica_certbot_webroot: /var/www/kovanica

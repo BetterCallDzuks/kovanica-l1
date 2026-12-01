@@ -8,4 +8,8 @@
   roles:
     - common
     - kovanica
+    - nginx
+    - certbot
+    - monitoring
+    - backup
   tags: [provision]
