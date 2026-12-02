@@ -209,8 +209,8 @@ impl Wallet {
     }
 
     pub fn apply_balance_update(&mut self, address: &Address, delta: i64) {
-        let cur = self.balance(address) as i64;
-        self.set_balance(address, (cur + delta).max(0) as u64);
+        let cur = self.balance(address);
+        self.set_balance(address, cur.saturating_add_signed(delta));
     }
 }
 

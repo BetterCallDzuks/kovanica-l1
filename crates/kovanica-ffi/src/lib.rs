@@ -9,65 +9,103 @@ use std::sync::Mutex;
 static NODE_RUNNING: AtomicBool = AtomicBool::new(false);
 static NODE_CONFIG: Mutex<Option<String>> = Mutex::new(None);
 
+/// Start the mobile node engine with the given JNI config path string.
+///
+/// # Safety
+/// Must be called from a valid JNI context with a valid `JNIEnv`, `JClass`, and
+/// non-dangling `JString` handle (`config_path`). Panics are caught at the FFI
+/// boundary so unwinding never crosses `extern "system"`.
 #[no_mangle]
 pub extern "system" fn Java_online_kovanica_node_NativeBridge_nodeStart(
     mut env: JNIEnv,
     _class: JClass,
     config_path: JString,
 ) -> jint {
-    let path: String = match env.get_string(&config_path) {
-        Ok(s) => s.into(),
-        Err(_) => return -1,
-    };
-    let mut conf = NODE_CONFIG.lock().unwrap();
-    *conf = Some(path);
-    NODE_RUNNING.store(true, Ordering::SeqCst);
-    0
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let path: String = match env.get_string(&config_path) {
+            Ok(s) => s.into(),
+            Err(_) => return -1,
+        };
+        let mut conf = match NODE_CONFIG.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        *conf = Some(path);
+        NODE_RUNNING.store(true, Ordering::SeqCst);
+        0
+    }))
+    .unwrap_or(-1)
 }
 
+/// Stop the mobile node engine.
+///
+/// # Safety
+/// Must be called from a valid JNI context. Panics are caught at the FFI boundary.
 #[no_mangle]
 pub extern "system" fn Java_online_kovanica_node_NativeBridge_nodeStop(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
-    let mut conf = NODE_CONFIG.lock().unwrap();
-    *conf = None;
-    NODE_RUNNING.store(false, Ordering::SeqCst);
-    0
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut conf = match NODE_CONFIG.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        *conf = None;
+        NODE_RUNNING.store(false, Ordering::SeqCst);
+        0
+    }))
+    .unwrap_or(-1)
 }
 
+/// Query mobile node status as a JSON JNI string (returns null on error/panic).
+///
+/// # Safety
+/// Must be called from a valid JNI context with a valid `JNIEnv`. Panics are
+/// caught at the FFI boundary.
 #[no_mangle]
 pub extern "system" fn Java_online_kovanica_node_NativeBridge_nodeStatus(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let running = NODE_RUNNING.load(Ordering::SeqCst);
-    let status_json = if running {
-        r#"{"status":"running","mode":"full","storage_enabled":true,"block_validation":true}"#
-    } else {
-        r#"{"status":"stopped","mode":"stopped","storage_enabled":false,"block_validation":false}"#
-    };
-    match env.new_string(status_json) {
-        Ok(js) => js.into_raw(),
-        Err(_) => std::ptr::null_mut(),
-    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let running = NODE_RUNNING.load(Ordering::SeqCst);
+        let status_json = if running {
+            r#"{"status":"running","mode":"full","storage_enabled":true,"block_validation":true}"#
+        } else {
+            r#"{"status":"stopped","mode":"stopped","storage_enabled":false,"block_validation":false}"#
+        };
+        match env.new_string(status_json) {
+            Ok(js) => js.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }))
+    .unwrap_or(std::ptr::null_mut())
 }
 
+/// Query mobile node sync progress as a JSON JNI string (returns null on error/panic).
+///
+/// # Safety
+/// Must be called from a valid JNI context with a valid `JNIEnv`. Panics are
+/// caught at the FFI boundary.
 #[no_mangle]
 pub extern "system" fn Java_online_kovanica_node_NativeBridge_nodeSyncProgress(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let running = NODE_RUNNING.load(Ordering::SeqCst);
-    let progress_json = if running {
-        r#"{"height":0,"target":0,"peers":0,"current_height":0,"target_height":0,"syncing":false,"catching_up":false}"#
-    } else {
-        r#"{"height":0,"target":0,"peers":0,"current_height":0,"target_height":0,"syncing":false,"catching_up":false,"error":"node not running"}"#
-    };
-    match env.new_string(progress_json) {
-        Ok(js) => js.into_raw(),
-        Err(_) => std::ptr::null_mut(),
-    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let running = NODE_RUNNING.load(Ordering::SeqCst);
+        let progress_json = if running {
+            r#"{"height":0,"target":0,"peers":0,"current_height":0,"target_height":0,"syncing":false,"catching_up":false}"#
+        } else {
+            r#"{"height":0,"target":0,"peers":0,"current_height":0,"target_height":0,"syncing":false,"catching_up":false,"error":"node not running"}"#
+        };
+        match env.new_string(progress_json) {
+            Ok(js) => js.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    }))
+    .unwrap_or(std::ptr::null_mut())
 }
 
 #[cfg(test)]

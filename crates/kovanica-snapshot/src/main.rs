@@ -32,6 +32,9 @@ enum Cmd {
         file: PathBuf,
         #[arg(long)]
         force: bool,
+        /// Permit importing legacy (version 0) or unverified snapshots
+        #[arg(long, default_value_t = false)]
+        allow_unverified: bool,
     },
     /// Inspect a snapshot manifest (directory or JSON file) without mutating files
     InspectManifest {
@@ -65,15 +68,30 @@ fn main() -> Result<()> {
             let bytes = std::fs::read(&file).context("read file")?;
             let data = kovanica_storage::state_store::StateStore::decode_snapshot(&bytes)
                 .context("decode snapshot")?;
-            println!("height={} state_root={:?}", data.height, data.state_root);
+            kovanica_storage::state_store::StateStore::verify_snapshot_integrity(&data)
+                .context("verify snapshot integrity")?;
+            println!(
+                "verified height={} state_root={:?}",
+                data.height, data.state_root
+            );
         }
         Cmd::Import {
             data_dir,
             file,
             force,
+            allow_unverified,
         } => {
             if !force {
                 anyhow::bail!("import requires --force");
+            }
+            if !allow_unverified {
+                let bytes = std::fs::read(&file).context("read file")?;
+                let data = kovanica_storage::state_store::StateStore::decode_snapshot(&bytes)
+                    .context("decode snapshot")?;
+                kovanica_storage::state_store::StateStore::verify_snapshot_integrity(&data)
+                    .context(
+                        "verify snapshot integrity (pass --allow-unverified for legacy snapshots)",
+                    )?;
             }
             std::fs::create_dir_all(&data_dir).context("create data dir")?;
             let storage = Storage::new(db_path(&data_dir)).context("open storage")?;

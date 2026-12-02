@@ -573,6 +573,9 @@ impl ConsensusStore {
 
         // Delete blocks and their links
         for block_hash in blocks_to_prune {
+            // Read parents BEFORE removing `block_hash` from DAG_PARENTS so
+            // surviving parents' DAG_CHILDREN lists are actually unlinked.
+            let parents = self.get_parents_internal(&*txn, &block_hash)?;
             // Remove from dag_blocks
             {
                 let mut table = txn.open_table(crate::tables::DAG_BLOCKS)?;
@@ -587,7 +590,6 @@ impl ConsensusStore {
             // deleted block from each surviving child's parent list so no
             // dangling parent edge survives pruning (M2).
             {
-                let parents = self.get_parents_internal(&*txn, &block_hash)?;
                 for parent_hash in parents {
                     let mut children = self.get_children_internal(&*txn, &parent_hash)?;
                     children.retain(|h| *h != block_hash);

@@ -194,7 +194,8 @@ pub fn import_wallet(
     let mut seed = kovanica_keystore::seed_from_mnemonic(mnemonic.as_str()).map_err(failed)?;
     let created = wallet_from_seed(&seed, passphrase.as_str());
     seed.zeroize();
-    let created = created?;
+    let mut created = created?;
+    created.mnemonic.zeroize();
     Ok(ImportedWallet {
         address: created.address,
         keystore_json: created.keystore_json,
@@ -226,11 +227,12 @@ pub fn create_hd_wallet(
             )))
         }
     };
+    let mut mnemonic = zeroize::Zeroizing::new(mnemonic);
     let address = keystore.address.clone();
     let keystore_json = to_json(&keystore).map_err(failed)?;
     Ok(CreatedWallet {
         address,
-        mnemonic,
+        mnemonic: std::mem::take(&mut *mnemonic),
         keystore_json,
     })
 }
@@ -246,11 +248,13 @@ pub fn import_hd_wallet(
     if passphrase.as_str().is_empty() {
         return Err(failed("passphrase is empty"));
     }
-    let (keystore, _) = kovanica_wallet_core::keystore_vault::VaultPayload::import_hd_mnemonic(
-        mnemonic.as_str(),
-        passphrase.as_str(),
-    )
-    .map_err(failed)?;
+    let (keystore, mut discarded_mnemonic) =
+        kovanica_wallet_core::keystore_vault::VaultPayload::import_hd_mnemonic(
+            mnemonic.as_str(),
+            passphrase.as_str(),
+        )
+        .map_err(failed)?;
+    discarded_mnemonic.zeroize();
     let address = keystore.address.clone();
     let keystore_json = to_json(&keystore).map_err(failed)?;
     Ok(ImportedWallet {
@@ -1002,8 +1006,13 @@ pub fn sync_mobile_node_peer(
     }
 
     let start_round = local_tip.saturating_add(1);
-    let end_round = std::cmp::min(remote_tip, local_tip.saturating_add(max_blocks.max(1)));
+    let capped_max = max_blocks.clamp(1, 256);
+    let end_round = std::cmp::min(remote_tip, local_tip.saturating_add(capped_max));
     let mut synced_blocks = 0u64;
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
 
     let write_txn = storage.begin_write().map_err(failed)?;
     for round in start_round..=end_round {
@@ -1022,67 +1031,68 @@ pub fn sync_mobile_node_peer(
 
         match block_res {
             Ok(val) => {
+                // Only accept genuine serialized `BlockHeader` or `StatementBlock`
+                // payloads — never synthesize dummy headers from arbitrary JSON.
                 let header: Option<BlockHeader> =
                     if let Ok(h) = serde_json::from_value::<BlockHeader>(val.clone()) {
                         Some(h)
                     } else if let Ok(b) =
-                        serde_json::from_value::<kovanica_types::block::StatementBlock>(val.clone())
+                        serde_json::from_value::<kovanica_types::block::StatementBlock>(val)
                     {
-                        Some(
-                            b.extract_pow_header(chain_id)
-                                .unwrap_or_else(|_| b.pow_header(chain_id)),
-                        )
-                    } else if let Some(obj) = val.as_object() {
-                        let author = obj.get("author").and_then(|v| v.as_u64()).unwrap_or(0) as u16;
-                        let round_val = obj
-                            .get("round")
-                            .and_then(parse_quantity_json)
-                            .unwrap_or(round);
-                        let target_bits =
-                            obj.get("target_bits")
-                                .and_then(parse_quantity_json)
-                                .unwrap_or(0x217f_ffff) as u32;
-                        let nonce = obj.get("nonce").and_then(|v| v.as_u64()).unwrap_or(0);
-                        let timestamp = obj.get("timestamp").and_then(|v| v.as_u64()).unwrap_or(0);
-                        Some(BlockHeader::new(
-                            chain_id,
-                            round_val,
-                            author,
-                            vec![],
-                            Hash::zero(),
-                            timestamp,
-                            target_bits,
-                            nonce,
-                        ))
+                        b.extract_pow_header(chain_id).ok()
                     } else {
                         None
                     };
 
-                if let Some(hdr) = header {
-                    let digest = kovanica_types::block::StatementBlock::compute_digest(
-                        hdr.author,
-                        hdr.round,
-                        &hdr.parents,
-                        &[],
-                    );
-                    let block = kovanica_types::block::StatementBlock {
-                        author: hdr.author,
-                        round: hdr.round,
-                        parents: hdr.parents.clone(),
-                        transactions: vec![],
-                        statements: vec![],
-                        signature: kovanica_types::crypto::Signature([0u8; 64]),
-                        digest,
-                        merkle_root: hdr.merkle_root,
-                    };
+                let Some(hdr) = header else {
+                    return Ok(P2pSyncResult {
+                        success: false,
+                        synced_blocks,
+                        new_tip_round: local_tip,
+                        peer: peer_endpoint,
+                        error: Some(format!(
+                            "peer returned unparseable or unauthenticated header at round {round}"
+                        )),
+                    });
+                };
 
-                    let _ = storage.blocks().put_block(&write_txn, &block, &[]);
-                    let _ = storage.consensus().put_dag_block(&write_txn, &block);
-                    if hdr.round > local_tip {
-                        local_tip = hdr.round;
-                    }
-                    synced_blocks += 1;
+                if hdr.chain_id != chain_id || hdr.round != round {
+                    return Ok(P2pSyncResult {
+                        success: false,
+                        synced_blocks,
+                        new_tip_round: local_tip,
+                        peer: peer_endpoint,
+                        error: Some(format!(
+                            "peer header chain_id/round mismatch at round {round}"
+                        )),
+                    });
                 }
+
+                if let Err(err) = hdr.verify_pow_with_clock(Some(now_ms)) {
+                    return Ok(P2pSyncResult {
+                        success: false,
+                        synced_blocks,
+                        new_tip_round: local_tip,
+                        peer: peer_endpoint,
+                        error: Some(format!(
+                            "peer header failed PoW verification at round {round}: {err}"
+                        )),
+                    });
+                }
+
+                let block = hdr.to_statement_block(vec![]);
+                storage
+                    .blocks()
+                    .put_block(&write_txn, &block, &[])
+                    .map_err(failed)?;
+                storage
+                    .consensus()
+                    .put_dag_block(&write_txn, &block)
+                    .map_err(failed)?;
+                if hdr.round > local_tip {
+                    local_tip = hdr.round;
+                }
+                synced_blocks += 1;
             }
             Err(_) => {
                 break;
@@ -1091,9 +1101,10 @@ pub fn sync_mobile_node_peer(
     }
 
     if synced_blocks > 0 {
-        let _ = storage
+        storage
             .consensus()
-            .set_committed_leader_height(&write_txn, local_tip);
+            .set_committed_leader_height(&write_txn, local_tip)
+            .map_err(failed)?;
     }
     write_txn.commit().map_err(failed)?;
 
@@ -2144,7 +2155,8 @@ fn open_signing_key(
 }
 
 fn vrf_key(signing_key: &SigningKey) -> Result<VRFKeyPair, LightFfiError> {
-    let secret = derive_vrf_secret_from_seed(&signing_key.to_bytes());
+    let seed = zeroize::Zeroizing::new(signing_key.to_bytes());
+    let secret = derive_vrf_secret_from_seed(&seed);
     VRFKeyPair::from_secret(secret).map_err(failed)
 }
 

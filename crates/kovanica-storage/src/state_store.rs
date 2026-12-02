@@ -359,12 +359,14 @@ impl StateStore {
         amount: u64,
     ) -> Result<u64, StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = value
-            .map(|v| Account::from_bytes(&v.value()).unwrap_or_default())
-            .unwrap_or_default();
-        drop(table);
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            let value = table.get(key)?;
+            match value {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
+        };
         account.balance = account.balance.saturating_add(amount);
         self.set_account(txn, address, &account)?;
         Ok(account.balance)
@@ -412,12 +414,14 @@ impl StateStore {
         address: &Address,
     ) -> Result<u64, StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = value
-            .map(|v| Account::from_bytes(&v.value()).unwrap_or_default())
-            .unwrap_or_default();
-        drop(table);
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            let value = table.get(key)?;
+            match value {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
+        };
         account.nonce = account.nonce.saturating_add(1);
         self.set_account(txn, address, &account)?;
         Ok(account.nonce)
@@ -431,12 +435,14 @@ impl StateStore {
         nonce: u64,
     ) -> Result<(), StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = value
-            .map(|v| Account::from_bytes(&v.value()).unwrap_or_default())
-            .unwrap_or_default();
-        drop(table);
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            let value = table.get(key)?;
+            match value {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
+        };
         account.nonce = nonce;
         self.set_account(txn, address, &account)?;
         Ok(())
@@ -465,12 +471,14 @@ impl StateStore {
 
         // Update account
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = value
-            .map(|v| Account::from_bytes(&v.value()).unwrap_or_default())
-            .unwrap_or_default();
-        drop(table);
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            let value = table.get(key)?;
+            match value {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
+        };
         account.code_hash = code_hash_bytes;
         account.code = code;
         self.set_account(txn, address, &account)?;
@@ -1636,7 +1644,12 @@ impl StateStore {
                 table.remove(k)?;
             }
             for (k, v) in &data.accounts {
-                let k32: [u8; 32] = k.as_slice().try_into().unwrap_or([0; 32]);
+                let k32: [u8; 32] = k.as_slice().try_into().map_err(|_| {
+                    StateStoreError::SnapshotVerify(format!(
+                        "invalid account key length in snapshot: expected 32, got {}",
+                        k.len()
+                    ))
+                })?;
                 table.insert(k32, v.clone())?;
             }
         }
@@ -1653,7 +1666,12 @@ impl StateStore {
                 table.remove(k)?;
             }
             for (k, v) in &data.contract_code {
-                let k32: [u8; 32] = k.as_slice().try_into().unwrap_or([0; 32]);
+                let k32: [u8; 32] = k.as_slice().try_into().map_err(|_| {
+                    StateStoreError::SnapshotVerify(format!(
+                        "invalid contract_code key length in snapshot: expected 32, got {}",
+                        k.len()
+                    ))
+                })?;
                 table.insert(k32, v.clone())?;
             }
         }
@@ -1662,11 +1680,7 @@ impl StateStore {
             let keys: Vec<([u8; 32], [u8; 32])> = table
                 .iter()?
                 .filter_map(|e| e.ok())
-                .map(|(k, _)| {
-                    let b = k.value();
-                    let serialized = bincode::serialize(&b).unwrap_or_default();
-                    bincode::deserialize(&serialized[..]).unwrap_or_default()
-                })
+                .map(|(k, _)| k.value())
                 .collect();
             drop(table);
             let mut table = txn.open_table(crate::tables::CONTRACT_STORAGE)?;
@@ -1690,7 +1704,12 @@ impl StateStore {
             for k in keys {
                 table.remove(k.as_str())?;
             }
-            for (_k, v) in &data.staking_state {
+            for (k, v) in &data.staking_state {
+                if k.as_slice() != b"staking" {
+                    return Err(StateStoreError::SnapshotVerify(
+                        "unexpected staking_state key in snapshot".to_string(),
+                    ));
+                }
                 table.insert("staking", v.clone())?;
             }
         }
@@ -1775,15 +1794,66 @@ impl StateStore {
         })
     }
 
-    /// Export a snapshot of all state data to a file using bincode.
+    /// Verify internal cryptographic integrity of a decoded [`SnapshotData`]
+    /// payload (rejects legacy `version == 0` snapshots, recomputes and verifies
+    /// `state_root`, and checks `leader_header.state_root` against the full-state
+    /// commitment when a leader header is present).
+    pub fn verify_snapshot_integrity(data: &SnapshotData) -> Result<(), StateStoreError> {
+        if data.version == 0 {
+            return Err(StateStoreError::SnapshotVerify(
+                "legacy snapshot (version 0) has no height/state root; refusing unverified snapshot"
+                    .to_string(),
+            ));
+        }
+        let recomputed = snapshot_state_root(data)?;
+        if recomputed.0 != data.state_root {
+            return Err(StateStoreError::SnapshotVerify(format!(
+                "state root mismatch: header {} != recomputed {}",
+                Hash(data.state_root).to_hex(),
+                recomputed.to_hex()
+            )));
+        }
+        if let Some(header) = &data.leader_header {
+            let committed = snapshot_committed_root(data)?;
+            if header.state_root != committed {
+                return Err(StateStoreError::SnapshotVerify(format!(
+                    "leader header state_root {} != committed snapshot root {}",
+                    header.state_root.to_hex(),
+                    committed.to_hex()
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Export a snapshot of all state data to a file atomically (write sibling
+    /// temp file + `sync_all` + rename) using bincode.
     pub fn export_snapshot<P: AsRef<std::path::Path>>(
         &self,
         txn: &ReadTransaction,
         path: P,
     ) -> Result<(), StateStoreError> {
+        use std::io::Write;
         let bytes = self.snapshot_bytes(txn)?;
-        std::fs::write(path.as_ref(), &bytes)
-            .map_err(|e| StateStoreError::NotFound(format!("snapshot write error: {e}")))?;
+        let target = path.as_ref();
+        let file_name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("snapshot");
+        let tmp_path = target.with_file_name(format!(".{file_name}.tmp.{}", std::process::id()));
+        let write_res = (|| -> std::io::Result<()> {
+            let mut f = std::fs::File::create(&tmp_path)?;
+            f.write_all(&bytes)?;
+            f.sync_all()?;
+            std::fs::rename(&tmp_path, target)?;
+            Ok(())
+        })();
+        if let Err(e) = write_res {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(StateStoreError::NotFound(format!(
+                "snapshot write error: {e}"
+            )));
+        }
         Ok(())
     }
 

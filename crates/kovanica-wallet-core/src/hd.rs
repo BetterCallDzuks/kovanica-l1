@@ -35,7 +35,7 @@ pub struct Slip10Node {
 impl std::fmt::Debug for Slip10Node {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Slip10Node")
-            .field("chain_code", &hex::encode(self.chain_code))
+            .field("chain_code", &"[REDACTED]")
             .field("secret_key", &"[REDACTED]")
             .finish()
     }
@@ -60,15 +60,16 @@ impl Slip10Node {
         let mut mac = HmacSha512::new_from_slice(b"ed25519 seed")
             .map_err(|e| WalletError::Derivation(format!("HMAC-SHA512 init failed: {e}")))?;
         mac.update(seed);
-        let i = mac.finalize().into_bytes();
+        let mut i = mac.finalize().into_bytes();
 
-        let mut secret = [0u8; 32];
+        let mut secret = Zeroizing::new([0u8; 32]);
         let mut chain_code = [0u8; 32];
         secret.copy_from_slice(&i[0..32]);
         chain_code.copy_from_slice(&i[32..64]);
+        i.zeroize();
 
         Ok(Self {
-            secret_key: Zeroizing::new(secret),
+            secret_key: secret,
             chain_code,
         })
     }
@@ -92,14 +93,15 @@ impl Slip10Node {
         mac.update(&self.secret_key[..]);
         mac.update(&index.to_be_bytes());
 
-        let i = mac.finalize().into_bytes();
-        let mut secret = [0u8; 32];
+        let mut i = mac.finalize().into_bytes();
+        let mut secret = Zeroizing::new([0u8; 32]);
         let mut child_chain_code = [0u8; 32];
         secret.copy_from_slice(&i[0..32]);
         child_chain_code.copy_from_slice(&i[32..64]);
+        i.zeroize();
 
         Ok(Self {
-            secret_key: Zeroizing::new(secret),
+            secret_key: secret,
             chain_code: child_chain_code,
         })
     }

@@ -92,8 +92,8 @@ impl VaultPayload {
             VaultPayload::Hd { entropy, .. } => {
                 let m = Mnemonic::from_entropy_in(Language::English, entropy)
                     .map_err(|e| WalletError::Keystore(format!("invalid entropy: {e}")))?;
-                let seed_64 = m.to_seed(bip39_passphrase);
-                let master = Slip10Node::master(&seed_64)?;
+                let seed_64 = Zeroizing::new(m.to_seed(bip39_passphrase));
+                let master = Slip10Node::master(&*seed_64)?;
                 let child = master.derive_bip44(account_index, 0, 0)?;
                 Ok(WalletAccount::from_seed(&child.secret_key))
             }
@@ -104,17 +104,17 @@ impl VaultPayload {
     /// Generate a fresh HD wallet with 12 words (128-bit entropy) encrypted under `passphrase`.
     /// Returns the encrypted [`Keystore`] and the initial 12-word mnemonic phrase.
     pub fn generate_hd_12(passphrase: &str) -> Result<(Keystore, String), WalletError> {
-        let mut entropy = [0u8; 16];
-        OsRng.fill_bytes(&mut entropy);
-        Self::create_hd_store(&entropy, 12, passphrase)
+        let mut entropy = Zeroizing::new([0u8; 16]);
+        OsRng.fill_bytes(&mut *entropy);
+        Self::create_hd_store(&*entropy, 12, passphrase)
     }
 
     /// Generate a fresh HD wallet with 24 words (256-bit entropy) encrypted under `passphrase`.
     /// Returns the encrypted [`Keystore`] and the initial 24-word mnemonic phrase.
     pub fn generate_hd_24(passphrase: &str) -> Result<(Keystore, String), WalletError> {
-        let mut entropy = [0u8; 32];
-        OsRng.fill_bytes(&mut entropy);
-        Self::create_hd_store(&entropy, 24, passphrase)
+        let mut entropy = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(&mut *entropy);
+        Self::create_hd_store(&*entropy, 24, passphrase)
     }
 
     /// Import an existing 12- or 24-word BIP-39 mnemonic into a new encrypted HD keystore.
@@ -131,7 +131,7 @@ impl VaultPayload {
                 "unsupported mnemonic word count: {word_count}; must be 12 or 24"
             )));
         }
-        let entropy = m.to_entropy();
+        let entropy = Zeroizing::new(m.to_entropy());
         Self::create_hd_store(&entropy, word_count, passphrase)
     }
 
@@ -142,24 +142,24 @@ impl VaultPayload {
     ) -> Result<(Keystore, String), WalletError> {
         let m = Mnemonic::from_entropy_in(Language::English, entropy)
             .map_err(|e| WalletError::Keystore(format!("failed to encode mnemonic: {e}")))?;
-        let phrase = m.to_string();
+        let mut phrase = Zeroizing::new(m.to_string());
 
         // Account 0 at m/44'/3007'/0'/0'/0' without BIP-39 passphrase establishes primary address
-        let seed_64 = m.to_seed("");
-        let master = Slip10Node::master(&seed_64)?;
+        let seed_64 = Zeroizing::new(m.to_seed(""));
+        let master = Slip10Node::master(&*seed_64)?;
         let primary_child = master.derive_bip44(0, 0, 0)?;
         let primary_sk = SigningKey::from_bytes(&primary_child.secret_key);
         let primary_pk = PublicKey::from_bytes(primary_sk.verifying_key().to_bytes());
         let primary_addr = Address::from_public_key(&primary_pk);
 
         // Format plaintext envelope: 0x02 || word_count || entropy
-        let mut plaintext = Vec::with_capacity(2 + entropy.len());
+        let mut plaintext = Zeroizing::new(Vec::with_capacity(2 + entropy.len()));
         plaintext.push(VAULT_ENVELOPE_MAGIC);
         plaintext.push(word_count);
         plaintext.extend_from_slice(entropy);
 
         let keystore = encrypt_vault_payload(&plaintext, primary_addr, primary_pk, passphrase)?;
-        Ok((keystore, phrase))
+        Ok((keystore, std::mem::take(&mut *phrase)))
     }
 
     /// Decrypt a v2 keystore into its [`VaultPayload`].

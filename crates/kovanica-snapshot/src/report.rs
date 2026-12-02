@@ -21,6 +21,86 @@ pub const DIGEST_ALGORITHM_BLAKE3: &str = "blake3";
 /// Streaming I/O buffer size used when hashing chunk files (64 KiB).
 const HASH_READ_BUFFER_BYTES: usize = 64 * 1024;
 
+/// Maximum manifest JSON file size accepted (16 MiB) to avoid OOM on 2-4 GB hosts.
+const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
+
+fn read_manifest_bounded(manifest_path: &Path) -> Result<String> {
+    let meta = std::fs::symlink_metadata(manifest_path)
+        .with_context(|| format!("stat manifest `{}`", manifest_path.display()))?;
+    if meta.file_type().is_symlink() {
+        return Err(anyhow!(
+            "refusing to read symlinked manifest `{}`",
+            manifest_path.display()
+        ));
+    }
+    if !meta.file_type().is_file() {
+        return Err(anyhow!(
+            "manifest path `{}` is not a regular file",
+            manifest_path.display()
+        ));
+    }
+    let file = File::open(manifest_path)
+        .with_context(|| format!("open manifest `{}`", manifest_path.display()))?;
+    let mut limited = file.take(MAX_MANIFEST_BYTES + 1);
+    let mut buf = Vec::new();
+    limited
+        .read_to_end(&mut buf)
+        .with_context(|| format!("read manifest `{}`", manifest_path.display()))?;
+    if buf.len() as u64 > MAX_MANIFEST_BYTES {
+        return Err(anyhow!(
+            "manifest `{}` exceeds maximum allowed size of {} bytes",
+            manifest_path.display(),
+            MAX_MANIFEST_BYTES
+        ));
+    }
+    String::from_utf8(buf)
+        .with_context(|| format!("manifest `{}` is not valid UTF-8", manifest_path.display()))
+}
+
+fn verify_chunk_no_symlink_escape(base_dir: &Path, rel_path: &Path) -> Result<PathBuf, String> {
+    let mut cur = base_dir.to_path_buf();
+    for comp in rel_path.components() {
+        cur.push(comp);
+        let meta = std::fs::symlink_metadata(&cur).map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                "__MISSING__".to_string()
+            } else {
+                format!("failed to stat `{}`: {err}", rel_path.display())
+            }
+        })?;
+        if meta.file_type().is_symlink() {
+            return Err(format!(
+                "chunk path `{}` traverses a symlink (refused)",
+                rel_path.display()
+            ));
+        }
+    }
+    let final_meta = std::fs::symlink_metadata(&cur)
+        .map_err(|err| format!("failed to stat `{}`: {err}", rel_path.display()))?;
+    if !final_meta.file_type().is_file() {
+        return Err(format!(
+            "chunk path `{}` is not a regular file",
+            rel_path.display()
+        ));
+    }
+    let canon_base = base_dir
+        .canonicalize()
+        .map_err(|err| format!("failed to canonicalize snapshot dir: {err}"))?;
+    let canon_chunk = cur.canonicalize().map_err(|err| {
+        format!(
+            "failed to canonicalize chunk `{}`: {err}",
+            rel_path.display()
+        )
+    })?;
+    if !canon_chunk.starts_with(&canon_base) {
+        return Err(format!(
+            "chunk path `{}` escapes snapshot directory",
+            rel_path.display()
+        ));
+    }
+    Ok(canon_chunk)
+}
+
 /// Single chunk / payload file entry inside [`SnapshotManifest`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SnapshotChunkEntry {
@@ -258,8 +338,7 @@ fn summarize_manifest(
 pub fn inspect_snapshot_manifest(path: &Path) -> Result<SnapshotManifestSummary> {
     let (manifest_path, _base_dir, manifest_file) =
         resolve_manifest_path(path).map_err(|e| anyhow!(e))?;
-    let raw = std::fs::read_to_string(&manifest_path)
-        .with_context(|| format!("read manifest `{}`", manifest_path.display()))?;
+    let raw = read_manifest_bounded(&manifest_path)?;
     let manifest: SnapshotManifest = serde_json::from_str(&raw)
         .with_context(|| format!("parse manifest JSON `{}`", manifest_path.display()))?;
     Ok(summarize_manifest(&manifest, manifest_file))
@@ -287,7 +366,7 @@ pub fn verify_snapshot_report(path: &Path) -> SnapshotVerificationReport {
         }
     };
 
-    let raw = match std::fs::read_to_string(&manifest_path) {
+    let raw = match read_manifest_bounded(&manifest_path) {
         Ok(content) => content,
         Err(err) => {
             return SnapshotVerificationReport {
@@ -373,17 +452,19 @@ pub fn verify_snapshot_report(path: &Path) -> SnapshotVerificationReport {
             }
         };
 
-        let full_path = base_dir.join(&rel_path);
-        if !full_path.exists() {
-            chunks_missing += 1;
-            issues.push(format!("missing chunk file `{label}`"));
-            continue;
-        }
-        if !full_path.is_file() {
-            chunks_corrupt += 1;
-            issues.push(format!("chunk path `{label}` is not a regular file"));
-            continue;
-        }
+        let full_path = match verify_chunk_no_symlink_escape(&base_dir, &rel_path) {
+            Ok(p) => p,
+            Err(err) if err == "__MISSING__" => {
+                chunks_missing += 1;
+                issues.push(format!("missing chunk file `{label}`"));
+                continue;
+            }
+            Err(err) => {
+                chunks_corrupt += 1;
+                issues.push(err);
+                continue;
+            }
+        };
 
         match hash_file_blake3_streaming(&full_path) {
             Ok((actual_hash, actual_bytes)) => {
