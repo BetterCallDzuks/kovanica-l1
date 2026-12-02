@@ -23,6 +23,8 @@
 
 #![deny(unsafe_code)]
 
+mod nan_guard;
+
 use kovanica_common::{Address, Host};
 use thiserror::Error;
 use tracing::debug;
@@ -135,11 +137,10 @@ impl Runtime {
         // Wasmi engine is deterministic by design. Fuel metering must be
         // enabled at engine level or `Store::set_fuel` refuses to run.
         // Disable multi-memory (prevents N-memory host OOM).
-        // NOTE(B4): `floats(false)` cannot be enabled unconditionally while
-        // standard Rust `serde`+`bincode` contracts (including `kovanica-vault`)
-        // emit unused `f64` type signatures via `serde::de::Unexpected::Float(f64)`.
-        // Cross-architecture NaN determinism requires a NaN-canonicalizing
-        // instrumentation pass or float-free contract codecs behind an activation gate.
+        // Cross-architecture float NaN determinism (Audit B4) is enforced in
+        // `Runtime::compile` via `nan_guard::reject_nan_producing_float_ops`,
+        // which rejects all 24 NaN-producing float opcodes while preserving
+        // inert `f64` type signatures emitted by `serde::de::Unexpected::Float`.
         let mut config = wasmi::Config::default();
         config.consume_fuel(true);
         config.wasm_multi_memory(false);
@@ -149,7 +150,10 @@ impl Runtime {
 
     /// Compile a WASM module (should be cached in production).
     pub fn compile(&self, wasm_bytes: &[u8]) -> Result<Module, RuntimeError> {
-        Module::new(&self.engine, wasm_bytes).map_err(|e| RuntimeError::Compilation(e.to_string()))
+        let module = Module::new(&self.engine, wasm_bytes)
+            .map_err(|e| RuntimeError::Compilation(e.to_string()))?;
+        nan_guard::reject_nan_producing_float_ops(wasm_bytes)?;
+        Ok(module)
     }
 
     /// Verify that `wasm_bytes` compiles as a valid module and confirms that it
