@@ -156,6 +156,7 @@ pub fn distribute_escrow(
     let mut winners = winners.to_vec();
     winners.sort_by_key(|address| address.0);
     winners.dedup();
+    winners.truncate(LIGHT_WITNESS_SLOTS);
     if winners.is_empty() {
         return SettleOutcome {
             winner_payouts: Vec::new(),

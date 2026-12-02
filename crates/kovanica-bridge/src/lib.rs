@@ -215,6 +215,37 @@ impl BridgeState {
     }
 }
 
+/// Per-deposit sharded storage key prefix (`b"kvnc/v1/bridge/dep/" || deposit_id`).
+const DEPOSIT_KEY_PREFIX: &[u8] = b"kvnc/v1/bridge/dep/";
+
+fn deposit_storage_key(deposit_id: &[u8; 32]) -> Vec<u8> {
+    let mut k = Vec::with_capacity(DEPOSIT_KEY_PREFIX.len() + 32);
+    k.extend_from_slice(DEPOSIT_KEY_PREFIX);
+    k.extend_from_slice(deposit_id);
+    k
+}
+
+fn load_deposit(host: &impl Host, deposit_id: &[u8; 32]) -> ContractResult<Option<PendingDeposit>> {
+    let key = deposit_storage_key(deposit_id);
+    match host.storage_get(&key) {
+        Some(bytes) => bincode::deserialize(&bytes)
+            .map(Some)
+            .map_err(|_| ContractError::Custom(2)),
+        None => Ok(None),
+    }
+}
+
+fn store_deposit(
+    host: &mut impl Host,
+    deposit_id: &[u8; 32],
+    dep: &PendingDeposit,
+) -> ContractResult<()> {
+    let key = deposit_storage_key(deposit_id);
+    let bytes = bincode::serialize(dep).map_err(|_| ContractError::Custom(1))?;
+    host.storage_set(&key, &bytes);
+    Ok(())
+}
+
 /// Deterministic deposit ID preventing cross-chain replay attacks.
 pub fn derive_deposit_id(
     source_chain_id: u64,
@@ -294,17 +325,22 @@ impl Bridge {
         let wrapped_token = state.wrapped_token;
         let threshold = usize::from(state.threshold);
 
-        let dep = state
-            .deposits
-            .entry(deposit_id)
-            .or_insert_with(|| PendingDeposit {
-                source_chain_id,
-                source_tx_hash,
-                recipient,
-                amount,
-                approvals: BTreeSet::new(),
-                executed: false,
-            });
+        // Load sharded per-deposit record (falling back to any legacy inline entry)
+        // so `STATE_KEY` stays O(1) and cannot be bricked by deposit spam.
+        let mut dep = match load_deposit(host, &deposit_id)? {
+            Some(d) => d,
+            None => state
+                .deposits
+                .remove(&deposit_id)
+                .unwrap_or_else(|| PendingDeposit {
+                    source_chain_id,
+                    source_tx_hash,
+                    recipient,
+                    amount,
+                    approvals: BTreeSet::new(),
+                    executed: false,
+                }),
+        };
         if dep.executed {
             return Err(ContractError::AlreadyExists);
         }
@@ -319,6 +355,7 @@ impl Bridge {
                 .checked_add(amount)
                 .ok_or(ContractError::Overflow)?;
         }
+        store_deposit(host, &deposit_id, &dep)?;
         state.store(host)?;
         host.emit_event(BRIDGE_DEPOSIT_ATTESTED, &deposit_id);
 
@@ -341,7 +378,9 @@ impl Bridge {
         dest_address: Vec<u8>,
         amount: Amount,
     ) -> ContractResult<u64> {
-        if amount == 0 || !validate_external_destination(dest_chain_id, &dest_address) {
+        let supported = SUPPORTED_CHAINS.iter().any(|c| c.chain_id == dest_chain_id);
+        if amount == 0 || !supported || !validate_external_destination(dest_chain_id, &dest_address)
+        {
             return Err(ContractError::InvalidInput);
         }
         let mut state = BridgeState::load(host)?;
@@ -357,6 +396,9 @@ impl Bridge {
             .total_burned
             .checked_add(amount)
             .ok_or(ContractError::Overflow)?;
+        if next_total_burned > state.total_minted {
+            return Err(ContractError::InsufficientBalance);
+        }
 
         let caller = host.caller();
         let bridge_addr = host.contract_address();

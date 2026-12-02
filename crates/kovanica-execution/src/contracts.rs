@@ -166,6 +166,7 @@ pub const ENTRY_POINTS: &[&str] = &[
     "token_approve",
     "token_transfer_from",
     "token_mint",
+    "token_set_minter",
     "token_burn",
     "nft_create_collection",
     "nft_mint",
@@ -190,6 +191,7 @@ pub const ENTRY_POINTS: &[&str] = &[
     "rwa_transfer",
     "rwa_burn",
     "rwa_freeze",
+    "rwa_set_paused",
     "rwa_update_metadata",
     "scheduler_create_job",
     "scheduler_execute_job",
@@ -200,7 +202,7 @@ pub const ENTRY_POINTS: &[&str] = &[
     "bridge_set_paused",
 ];
 
-/// Returns whether `name` is one of the 47 dispatchable entry points.
+/// Returns whether `name` is one of the 49 dispatchable entry points.
 pub fn is_entry_point(name: &str) -> bool {
     ENTRY_POINTS.contains(&name)
 }
@@ -1132,6 +1134,11 @@ fn dispatch_entry(
             Token::mint(host, to, amount)?;
             enc(&())
         }
+        "token_set_minter" => {
+            let new_minter: [u8; 32] = dec(args)?;
+            Token::set_minter(host, new_minter)?;
+            enc(&())
+        }
         "token_burn" => {
             let amount: kovanica_common::Amount = dec(args)?;
             Token::burn(host, amount)?;
@@ -1183,20 +1190,40 @@ fn dispatch_entry(
                 kovanica_common::Amount,
                 kovanica_common::Timestamp,
             ) = dec(args)?;
+            if host.call_value() != amount {
+                return Err(ExecutionError::Contract(
+                    kovanica_common::ContractError::InvalidInput,
+                ));
+            }
             enc(&create(host, parties, threshold, amount, deadline)?)
         }
         "escrow_approve" => {
-            let id: kovanica_escrow::EscrowId = dec(args)?;
-            approve(host, id)?;
+            let (id, to): (kovanica_escrow::EscrowId, [u8; 32]) = dec(args)?;
+            if host.call_value() != 0 {
+                return Err(ExecutionError::Contract(
+                    kovanica_common::ContractError::InvalidInput,
+                ));
+            }
+            approve(host, id, to)?;
             enc(&())
         }
         "escrow_release" => {
             let (id, to): (kovanica_escrow::EscrowId, [u8; 32]) = dec(args)?;
+            if host.call_value() != 0 {
+                return Err(ExecutionError::Contract(
+                    kovanica_common::ContractError::InvalidInput,
+                ));
+            }
             release(host, id, to)?;
             enc(&())
         }
         "escrow_refund" => {
             let id: kovanica_escrow::EscrowId = dec(args)?;
+            if host.call_value() != 0 {
+                return Err(ExecutionError::Contract(
+                    kovanica_common::ContractError::InvalidInput,
+                ));
+            }
             refund(host, id)?;
             enc(&())
         }
@@ -1309,6 +1336,11 @@ fn dispatch_entry(
         "rwa_freeze" => {
             let (account, frozen): ([u8; 32], bool) = dec(args)?;
             kovanica_rwa::Rwa::freeze(host, account, frozen)?;
+            enc(&())
+        }
+        "rwa_set_paused" => {
+            let paused: bool = dec(args)?;
+            kovanica_rwa::Rwa::set_paused(host, paused)?;
             enc(&())
         }
         "rwa_update_metadata" => {
@@ -2583,10 +2615,10 @@ pub(crate) mod tests {
         let contract = addr(30);
         let caller = addr(1);
         deploy(&storage, &contract);
-        assert_eq!(ENTRY_POINTS.len(), 47);
+        assert_eq!(ENTRY_POINTS.len(), 49);
         assert_eq!(
             ENTRY_POINTS.iter().filter(|e| is_entry_point(e)).count(),
-            47
+            49
         );
         for entry in ENTRY_POINTS {
             let err = execute_contract_call(entry, contract, caller, 1, 100, &[], &storage)

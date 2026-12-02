@@ -381,6 +381,21 @@ impl Token {
         Ok(())
     }
 
+    /// Transfer minting authority to `new_minter` (e.g. a bridge contract).
+    /// Owner-only; rejects the zero address.
+    pub fn set_minter(host: &mut impl Host, new_minter: Address) -> ContractResult<()> {
+        if new_minter == [0u8; 32] {
+            return Err(ContractError::InvalidInput);
+        }
+        let mut token = Self::load(host)?;
+        if host.caller() != token.owner {
+            return Err(ContractError::Unauthorized);
+        }
+        token.minter = new_minter;
+        Self::store(host, &token)?;
+        Ok(())
+    }
+
     /// Mint `amount` tokens to `to`. Only the current minter may mint.
     pub fn mint(host: &mut impl Host, to: Address, amount: Amount) -> ContractResult<()> {
         let mut token = Self::load(host)?;

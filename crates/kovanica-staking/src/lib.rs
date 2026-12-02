@@ -937,10 +937,11 @@ impl StakingState {
                 return Err(StakingError::ValidatorSlashed);
             }
         }
-        let topped_up = self.validators[v_idx].stake.saturating_add(amount);
-        if topped_up < MIN_VALIDATOR_STAKE {
+        let new_self_stake = self.self_stake(address).saturating_add(amount);
+        if new_self_stake < MIN_VALIDATOR_STAKE {
             return Err(StakingError::InsufficientStake);
         }
+        let topped_up = self.validators[v_idx].stake.saturating_add(amount);
         let committed_height = self.committed_leader_height;
         let v = &mut self.validators[v_idx];
         v.stake = topped_up;
@@ -1385,13 +1386,13 @@ impl StakingState {
     }
 
     /// Check if a commission change is allowed (cooldown period has passed).
-    /// Allows the first change from the initial commission (0) without cooldown.
+    /// Allows only the very first change from initial state (`commission_bps == 0`
+    /// and `last_commission_change_height == 0`) without cooldown.
     pub fn can_change_commission(&self, validator: Address) -> bool {
         let Some(v) = self.validators.iter().find(|v| v.address == validator) else {
             return false;
         };
-        // First change from initial commission (0) is always allowed
-        if v.commission_bps == 0 {
+        if v.commission_bps == 0 && v.last_commission_change_height == 0 {
             return true;
         }
         let elapsed = self
@@ -1409,6 +1410,9 @@ impl StakingState {
     ) -> Result<(), StakingError> {
         if commission_bps > 10_000 {
             return Err(StakingError::InvalidCommission);
+        }
+        if !self.validators.iter().any(|v| v.address == address) {
+            return Err(StakingError::NotValidator);
         }
         if !self.can_change_commission(address) {
             return Err(StakingError::CommissionCooldown);
@@ -1505,6 +1509,9 @@ impl StakingState {
                 }
             }
         }
+        if remaining > 0 {
+            return Err(StakingError::NoDelegation);
+        }
         // Apply validator stake reduction and delegation adjustments.
         for (idx, take, full) in &updates {
             if let Some(v_idx) = self.validators.iter().position(|v| v.address == validator) {
@@ -1514,20 +1521,6 @@ impl StakingState {
             if !full {
                 self.delegations[*idx].amount -= *take;
             }
-        }
-        if remaining > 0 {
-            // Undo validator stake changes (simplified skeleton: assume match)
-            for (idx, take, full) in &updates {
-                if let Some(v_idx) = self.validators.iter().position(|v| v.address == validator) {
-                    self.validators[v_idx].stake =
-                        self.validators[v_idx].stake.saturating_add(*take);
-                }
-                self.total_staked = self.total_staked.saturating_add(*take);
-                if !full {
-                    self.delegations[*idx].amount += *take;
-                }
-            }
-            return Err(StakingError::NoDelegation);
         }
         // Remove fully consumed delegations (highest index first).
         let to_remove: Vec<usize> = updates
@@ -1544,12 +1537,22 @@ impl StakingState {
         let release_height = self
             .committed_leader_height
             .saturating_add(UNBONDING_ROUNDS);
-        self.unbonding_queue.push(UnbondingEntry {
-            delegator,
-            validator,
-            amount,
-            release_height,
-        });
+        // Coalesce entries sharing (delegator, validator, release_height) so a
+        // single delegator cannot spam unbounded queue entries in one block.
+        if let Some(existing) = self.unbonding_queue.iter_mut().find(|e| {
+            e.delegator == delegator
+                && e.validator == validator
+                && e.release_height == release_height
+        }) {
+            existing.amount = existing.amount.saturating_add(amount);
+        } else {
+            self.unbonding_queue.push(UnbondingEntry {
+                delegator,
+                validator,
+                amount,
+                release_height,
+            });
+        }
         Ok(())
     }
 

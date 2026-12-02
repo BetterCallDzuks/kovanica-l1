@@ -4,6 +4,7 @@
 
 extern crate alloc;
 
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 use kovanica_common::events::{ESCROW_APPROVED, ESCROW_CREATED, ESCROW_REFUNDED, ESCROW_RELEASED};
@@ -16,7 +17,10 @@ pub struct Escrow {
     pub creator: Address,
     pub parties: Vec<Address>,
     pub threshold: u8,
-    pub approvals: Vec<Address>,
+    /// Recipient-bound approvals: `payout_recipient -> set of approving parties`.
+    /// Binding each approval to a specific payout `to` address prevents any
+    /// minority party or creator from front-running `release` to steal funds.
+    pub approvals: BTreeMap<Address, BTreeSet<Address>>,
     pub amount: Amount,
     pub deadline: Timestamp,
     pub released: bool,
@@ -78,9 +82,19 @@ pub fn create(
     amount: Amount,
     deadline: Timestamp,
 ) -> ContractResult<EscrowId> {
-    if parties.is_empty() || threshold == 0 || threshold as usize > parties.len() || amount == 0 {
+    if parties.is_empty()
+        || threshold == 0
+        || threshold as usize > parties.len()
+        || amount == 0
+        || deadline <= host.timestamp()
+    {
         return Err(ContractError::InvalidInput);
     }
+    kovanica_common::check_contract_time(
+        host.block_height(),
+        deadline,
+        kovanica_common::REJECT_UNIX_SECONDS_FROM_HEIGHT,
+    )?;
     let mut uniq = parties.clone();
     uniq.sort();
     uniq.dedup();
@@ -102,7 +116,7 @@ pub fn create(
         creator,
         parties: uniq,
         threshold,
-        approvals: Vec::new(),
+        approvals: BTreeMap::new(),
         amount,
         deadline,
         released: false,
@@ -113,31 +127,41 @@ pub fn create(
     Ok(id)
 }
 
-pub fn approve(host: &mut impl Host, id: EscrowId) -> ContractResult<()> {
+/// Approve releasing escrow `id` specifically to payout recipient `to`.
+pub fn approve(host: &mut impl Host, id: EscrowId, to: Address) -> ContractResult<()> {
     let caller = host.caller();
     let mut e = load(host, &id)?;
     if e.released || e.refunded {
         return Err(ContractError::InvalidInput);
     }
+    if host.timestamp() >= e.deadline {
+        return Err(ContractError::Expired);
+    }
     if !e.parties.contains(&caller) {
         return Err(ContractError::Unauthorized);
     }
-    if e.approvals.contains(&caller) {
+    let approvers = e.approvals.entry(to).or_default();
+    if !approvers.insert(caller) {
         return Err(ContractError::AlreadyExists);
     }
-    e.approvals.push(caller);
     store(host, &id, &e)?;
     host.emit_event(ESCROW_APPROVED, &id);
     Ok(())
 }
 
+/// Release escrow `id` to `to` once at least `threshold` parties have
+/// approved payout specifically to `to` (and before `deadline`).
 pub fn release(host: &mut impl Host, id: EscrowId, to: Address) -> ContractResult<()> {
     let caller = host.caller();
     let mut e = load(host, &id)?;
     if e.released || e.refunded {
         return Err(ContractError::InvalidInput);
     }
-    if e.approvals.len() < e.threshold as usize {
+    if host.timestamp() >= e.deadline {
+        return Err(ContractError::Expired);
+    }
+    let approval_count = e.approvals.get(&to).map_or(0, BTreeSet::len);
+    if approval_count < e.threshold as usize {
         return Err(ContractError::ThresholdNotMet);
     }
     if caller != e.creator && !e.parties.contains(&caller) {
@@ -196,29 +220,40 @@ mod tests {
         assert_eq!(host.balance_of(&esc), 300);
 
         host.set_caller(addr(2));
-        approve(&mut host, id).unwrap();
+        approve(&mut host, id, addr(4)).unwrap();
         host.set_caller(addr(3));
-        approve(&mut host, id).unwrap();
+        approve(&mut host, id, addr(4)).unwrap();
 
         host.set_timestamp(50);
         host.set_caller(addr(1));
         assert_eq!(refund(&mut host, id), Err(ContractError::NotExpired));
 
         host.set_timestamp(100);
+        // Release after deadline must be rejected so release and refund never race
+        assert_eq!(release(&mut host, id, addr(4)), Err(ContractError::Expired));
         refund(&mut host, id).unwrap();
         assert_eq!(host.balance_of(&addr(1)), 1_000);
     }
 
     #[test]
-    fn release_when_threshold_met() {
+    fn release_when_threshold_met_and_blocks_unbound_recipient_theft() {
         let c = addr(9);
         let mut host = funded_host(addr(1), c, 1_000, 10);
         let parties = vec![addr(2), addr(3)];
         let id = create(&mut host, parties, 1, 200, 100).unwrap();
 
         host.set_caller(addr(2));
-        approve(&mut host, id).unwrap();
+        approve(&mut host, id, addr(4)).unwrap();
 
+        // Creator or dissenting party cannot hijack payout to an unapproved recipient
+        host.set_caller(addr(1));
+        assert_eq!(
+            release(&mut host, id, addr(99)),
+            Err(ContractError::ThresholdNotMet)
+        );
+
+        // Approved recipient succeeds
+        host.set_caller(addr(2));
         release(&mut host, id, addr(4)).unwrap();
         assert_eq!(host.balance_of(&addr(4)), 200);
     }
@@ -231,7 +266,7 @@ mod tests {
         let id = create(&mut host, parties, 2, 200, 100).unwrap();
 
         host.set_caller(addr(2));
-        approve(&mut host, id).unwrap();
+        approve(&mut host, id, addr(4)).unwrap();
 
         host.set_caller(addr(1));
         assert_eq!(

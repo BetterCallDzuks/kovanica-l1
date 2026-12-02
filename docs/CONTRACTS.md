@@ -158,7 +158,7 @@ for it, so the ABI stays unchanged). It must be empty, `https://…`, or a
 `InvalidInput`. Wallets that decode the state read it as a trailing `String`
 after `paused` and treat its absence as "no icon".
 
-## 4. Dispatch entry points (the 47 names)
+## 4. Dispatch entry points (the 49 names)
 
 `kovanica-execution::contracts::ENTRY_POINTS` is the authoritative list. The native
 dispatcher, the wasm exports, and this table must stay in sync (enforced by the
@@ -182,6 +182,7 @@ dispatcher, the wasm exports, and this table must stay in sync (enforced by the
 | `token_approve` | `(Address, Amount)` | `()` |
 | `token_transfer_from` | `(Address, Address, Amount)` | `()` |
 | `token_mint` | `(Address, Amount)` | `()` |
+| `token_set_minter` | `(Address,)` | `()` |
 | `token_burn` | `(Amount,)` | `()` |
 | `nft_create_collection` | `(String, String, String, u64)` | `()` |
 | `nft_mint` | `(Address, String)` | `TokenId` |
@@ -193,9 +194,9 @@ dispatcher, the wasm exports, and this table must stay in sync (enforced by the
 | `token_init_pool` | `(Amount kuna_in, Amount tokens_in, u16 fee_bps)` | `Amount` (LP) |
 | `token_buy` | `(Amount amount_in, Amount min_out)` | `Amount` (tokens out) |
 | `token_sell` | `(Amount amount_in, Amount min_out)` | `Amount` (KVNC out) |
-| `escrow_create` | `(Address, Address, Amount, Timestamp)` | `EscrowId` |
-| `escrow_approve` | `(EscrowId,)` | `()` |
-| `escrow_release` | `(EscrowId,)` | `()` |
+| `escrow_create` | `(Vec<Address>, u8, Amount, Timestamp)` | `EscrowId` |
+| `escrow_approve` | `(EscrowId, Address)` | `()` |
+| `escrow_release` | `(EscrowId, Address)` | `()` |
 | `escrow_refund` | `(EscrowId,)` | `()` |
 | `name_register` | `(String, Vec<String>)` | `()` |
 | `name_resolve` | `(String,)` | `Option<NameRecord>` |
@@ -206,6 +207,7 @@ dispatcher, the wasm exports, and this table must stay in sync (enforced by the
 | `rwa_transfer` | `(Address, Amount)` | `()` |
 | `rwa_burn` | `(Amount,)` | `()` |
 | `rwa_freeze` | `(Address, bool)` | `()` |
+| `rwa_set_paused` | `(bool,)` | `()` |
 | `rwa_update_metadata` | `([u8; 32], String)` | `()` |
 | `scheduler_create_job` | `(Address, String, Vec<u8>, u64, u64, Amount)` | `JobId` |
 | `scheduler_execute_job` | `(JobId,)` | `Vec<u8>` |
@@ -217,7 +219,7 @@ dispatcher, the wasm exports, and this table must stay in sync (enforced by the
 
 **Entry-point gating is active from genesis.** `kovanica_types::CONTRACT_HARDENING_ACTIVE_FROM_ROUND`
 is `0` since P4-6 (2026-11-17), so a wasm `Call` whose `method` is not one of
-the 47 names above is rejected **before** the interpreter runs — the same set
+the 49 names above is rejected **before** the interpreter runs — the same set
 the native `dispatch_entry` path already enforced. There is no pre-activation
 window on a fresh chain: the check applies to every call.
 
