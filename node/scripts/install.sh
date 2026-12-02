@@ -17,7 +17,7 @@
 # every A record of the name becomes a bootstrap peer).
 #
 # Options (also accepted as arguments to a saved copy):
-#   --version <v>     node release version          (default 1.0.0)
+#   --version <v>     node release version          (default 1.0.1)
 #   --chain-id <id>   network to install for        (default 2, testnet)
 #   --bundle-asset <name>  genesis asset in the release
 #                          (default kovanica-{mainnet,testnet,devnet}-genesis.tar.gz)
@@ -47,7 +47,7 @@
 
 set -eu
 
-VERSION="${KOVANICA_VERSION:-1.0.0}"
+VERSION="${KOVANICA_VERSION:-1.0.1}"
 REPO="BetterCallDzuks/kovanica-l1"
 RELEASE_BASE="${KOVANICA_RELEASE_BASE:-https://github.com/${REPO}/releases/download/v${VERSION}-node}"
 

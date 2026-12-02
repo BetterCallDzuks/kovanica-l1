@@ -29,7 +29,7 @@ deploy/
 │   ├── statefulset.yaml           # StatefulSet deploying kovanica-node with PVC
 │   └── README.md                  # This deployment manual
 └── helm/
-    └── kovanica/                  # Production Helm chart (v1.0.0)
+    └── kovanica/                  # Production Helm chart (v1.0.1)
         ├── Chart.yaml             # Chart metadata
         ├── values.yaml            # Default deployment configuration
         └── templates/             # Parameterized Kubernetes templates
@@ -95,7 +95,7 @@ helm install kovanica deploy/helm/kovanica
 ```bash
 helm install kovanica-testnet deploy/helm/kovanica \
   --set node.chainId=2 \
-  --set image.tag="v1.0.0"
+  --set image.tag="v1.0.1"
 ```
 
 #### kovanica-testnet (chain ID 2 with Mining Enabled)
@@ -122,7 +122,7 @@ helm install kovanica-rpc deploy/helm/kovanica \
 | Parameter | Default | Description |
 |---|---|---|
 | `image.repository` | `kovanica/kovanica-node` | Docker image repository |
-| `image.tag` | `v1.0.0` | Node software version tag |
+| `image.tag` | `v1.0.1` | Node software version tag |
 | `node.chainId` | `1` | Chain ID: `1` (kovanica-mainnet), `2` (kovanica-testnet), `3` (kovanica-devnet) |
 | `node.role` | `validator` | Node role: `validator` (= PoW block author on chains 1/2), `seed`, or `rpc` |
 | `node.targetBlockMs` | `4000` | Target block time in milliseconds (4 s) |
