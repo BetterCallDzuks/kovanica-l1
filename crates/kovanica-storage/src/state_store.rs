@@ -361,7 +361,8 @@ impl StateStore {
         let key = address_to_bytes(address);
         let mut account = {
             let table = txn.open_table(crate::tables::ACCOUNTS)?;
-            match table.get(key)? {
+            let value = table.get(key)?;
+            match value {
                 Some(v) => Account::from_bytes(&v.value())?,
                 None => Account::default(),
             }
@@ -415,7 +416,8 @@ impl StateStore {
         let key = address_to_bytes(address);
         let mut account = {
             let table = txn.open_table(crate::tables::ACCOUNTS)?;
-            match table.get(key)? {
+            let value = table.get(key)?;
+            match value {
                 Some(v) => Account::from_bytes(&v.value())?,
                 None => Account::default(),
             }
@@ -435,7 +437,8 @@ impl StateStore {
         let key = address_to_bytes(address);
         let mut account = {
             let table = txn.open_table(crate::tables::ACCOUNTS)?;
-            match table.get(key)? {
+            let value = table.get(key)?;
+            match value {
                 Some(v) => Account::from_bytes(&v.value())?,
                 None => Account::default(),
             }
@@ -470,7 +473,8 @@ impl StateStore {
         let key = address_to_bytes(address);
         let mut account = {
             let table = txn.open_table(crate::tables::ACCOUNTS)?;
-            match table.get(key)? {
+            let value = table.get(key)?;
+            match value {
                 Some(v) => Account::from_bytes(&v.value())?,
                 None => Account::default(),
             }
