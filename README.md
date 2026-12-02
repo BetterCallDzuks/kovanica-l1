@@ -89,7 +89,7 @@ Canonical parameters implemented in `crates/kovanica-staking/src/lib.rs` and doc
 
 ## 3. Repository Layout
 
-The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeScript packages, operational deployment scripts, and specifications (client apps were extracted to `KovanicaDAG/kovanica-apps`, web frontend to `KovanicaDAG/kovanica-web`):
+The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeScript packages, operational deployment scripts, and specifications (client apps were extracted to `BetterCallDzuks/kovanica-apps`, web frontend to `BetterCallDzuks/kovanica-web`):
 
 ```text
 ├── crates/                    # 47 workspace Rust crates (41 active, 6 stubs)
@@ -145,7 +145,7 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 │   ├── console                # React 18 + Vite web console for node management
 │   ├── signer                 # Browser transaction signer (v1 signature format)
 │   └── web                    # React 18 + Vite block explorer application
-├── apps/                      # Pointer to KovanicaDAG/kovanica-apps (client apps extracted)
+├── apps/                      # Pointer to BetterCallDzuks/kovanica-apps (client apps extracted)
 │   └── README.md              # Links to Android, iOS, and Tauri desktop applications repo
 ├── docs/                      # Technical specifications, RFCs, ADRs, and guides
 │   ├── adr/                   # Architecture Decision Records (0001 Weighted Consensus [superseded], 0002 Keystore, 0003 Hybrid PoW + GHOSTDAG)
@@ -170,7 +170,7 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 Clone the repository and compile all workspace crates:
 
 ```bash
-git clone https://github.com/KovanicaDAG/kovanica-l1.git
+git clone https://github.com/BetterCallDzuks/kovanica-l1.git
 cd kovanica-l1
 
 # Build the complete Rust workspace

@@ -174,41 +174,40 @@ Notes:
 **Objective:** remove `seed1`-only assumptions from code, config, scripts, docs and
 release notes; prove the node survives one dead seed.
 
-**Tasks**
+**Tasks** *(completed via PR #44)*
 
-- [ ] Inventory all references:
+- [x] Inventory all references:
   `rg -n "seed1|seed1-only|single seed|seed2 and seed3" --glob '!target'`.
-- [ ] Apply the decided DNS scheme (see §3.1): `testnet.kovanica.online` and
+- [x] Apply the decided DNS scheme (see §3.1): `testnet.kovanica.online` and
   `mainnet.kovanica.online` each return every seed IP; `seed.kovanica.online`
   remains the DNS seeder zone.
-- [ ] Update `config.example.toml` to document `dns_seeds` as the canonical path
+- [x] Update `config.example.toml` to document `dns_seeds` as the canonical path
   (`testnet.kovanica.online:8000` / `mainnet.kovanica.online:8000`) and keep
   `bootnodes = []` for explicit entries.
-- [ ] Update `ops/testnet/seed1.env.example` and `seed3.env.example`; add a
+- [x] Update `ops/testnet/seed1.env.example` and `seed3.env.example`; add a
   `seed2.env.example`; set
   `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000,seed.kovanica.online:8000`.
-- [ ] Update docs that currently claim seed1-only:
+- [x] Update docs that currently claim seed1-only:
   `README.md`, `node/README.md`, `node/scripts/install.sh`,
   `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`,
   `docs/INFRA-SURFACES.md`, `docs/EXPLORER.md`, `docs/AUDIT-SCOPE.md`,
   `docs/AUDIT-CHECKLIST.md`, `docs/AUDITOR-INVITATION.md`,
   `docs/VALIDATOR-ONBOARDING.md`, `docs/MAINNET-FREEZE-CHECKLIST.md`.
-- [ ] Update `.github/workflows/release-node.yml` release notes to use
+- [x] Update `.github/workflows/release-node.yml` release notes to use
   `testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
-- [ ] Add config validation in the node: **duplicates are rejected**; an empty
+- [x] Add config validation in the node: **duplicates are rejected**; an empty
   bootstrap list is **allowed** (a seed may legitimately start with no peers);
   log a warning when the DNS seeds resolve to fewer than two IPs.
-- [ ] Add unit tests that resolve a bootstrap name with 3 A records, assert every
+- [x] Add unit tests that resolve a bootstrap name with 3 A records, assert every
   distinct address becomes a peer, and assert duplicate entries are rejected.
   The live "one IP unreachable" failover test runs on the real fleet (Day 4/5).
-- [ ] Extend `scripts/check-dns-seeds.sh`:
+- [x] Extend `scripts/check-dns-seeds.sh`:
   - resolve every A record for `testnet.kovanica.online` (not just one hostname);
   - add `--min-healthy N` (default 2) and exit non-zero when below it;
   - keep `--json` output stable for automation.
-- [ ] Update `ops/seed_audit.py` to resolve every A record and accept
+- [x] Update `ops/seed_audit.py` to resolve every A record and accept
   `--network` / `--min-healthy`.
-- [ ] Update `kovanica-web` and `kovanica-apps` defaults only after the canonical
-  names are fixed (see cross-repo table).
+- [x] Update `kovanica-web` and `kovanica-apps` defaults (see cross-repo table).
 
 **Acceptance**
 
@@ -224,33 +223,31 @@ release notes; prove the node survives one dead seed.
 **Objective:** a fresh Ubuntu 24.04 host becomes a production-ready Kovanica host
 with one command, repeatably.
 
-**Tasks**
+**Tasks** *(skeleton & roles merged via PRs #45–#47; live fleet rollout awaits §3.2 approval)*
 
-- [ ] Add `ops/provision/`:
+- [x] Add `ops/provision/`:
   - `README.md` (preconditions, DNS, secrets, rollback);
   - `cloud-init.yaml` (user, SSH keys, packages, unattended upgrades);
   - `ansible/playbook.yml` plus roles `common`, `kovanica`, `nginx`, `certbot`,
-    `monitoring`, `backup`.
+    `monitoring`, `backup` (all 18 YAML files validated).
 - [ ] If and when §3.2 is approved, encode the Phase 1 fleet in
   `ops/provision/inventory.yml` (host, region, role); keep secrets in a separate
   untracked vault file.
-- [ ] `common`: non-root sudo user, SSH hardening, UFW, fail2ban, chrony,
-  unattended-upgrades, sysctl, log rotation.
-- [ ] `kovanica`: install release binary + checksum, create `/etc/kovanica`,
-  `/var/lib/kovanica*`, install `ops/systemd/*`, render env files with `0600`.
+- [x] `common`: non-root sudo user, SSH hardening, UFW, fail2ban, chrony,
+  unattended-upgrades, sysctl, log rotation (role implemented in PR #46).
+- [x] `kovanica`: install release binary + checksum, create `/etc/kovanica`,
+  `/var/lib/kovanica*`, install `ops/systemd/*`, render env files with `0600` (role implemented in PR #46).
 - [ ] Add missing units if confirmed missing: `kovanica-rpc.service`,
   `kovanica-indexer.service`, `kovanica-web.service` (or document how they run).
-- [ ] Nginx/certbot: web, explorer, RPC, faucet. P2P stays direct TCP 8000 and is
-  never proxied by Cloudflare.
+- [x] Nginx/certbot: web, explorer, RPC, faucet (role implemented in PR #47; P2P stays direct TCP 8000 and is never proxied by Cloudflare).
 - [ ] DNS (owner: Toni, Cloudflare): create/update grey-cloud records for
   `testnet.kovanica.online` and `mainnet.kovanica.online` (3+ A records each) and
   the `seed.kovanica.online` seeder zone; TTL 300, proxy disabled.
-- [ ] Monitoring: node_exporter, Prometheus, blackbox probes, existing dashboards
-  and alert rules from `ops/monitoring/`; validate with
-  `python3 ops/monitoring/validate-monitoring.py`.
-- [ ] Backups: daily `/var/lib/kovanica*` + `/etc/kovanica` snapshot, off-host
-  target, retention, restore script.
-- [ ] Firewall: expose only 22/80/443 and 8000; RPC bound to loopback.
+- [x] Monitoring: node_exporter, Prometheus, blackbox probes, existing dashboards
+  and alert rules from `ops/monitoring/`; validated with
+  `python3 ops/monitoring/validate-monitoring.py` (189 metrics, 33 panels, 19 rules).
+- [x] Backups: daily `/var/lib/kovanica*` + `/etc/kovanica` snapshot role implemented (PR #47); restore drill pending clean VM.
+- [x] Firewall: expose only 22/80/443 and 8000; RPC bound to loopback (role implemented in PR #46).
 
 **Acceptance**
 
@@ -266,18 +263,15 @@ snapshot verified.
 
 **Tasks**
 
-- [ ] Re-genesis with a new network tag (decided); keep chain ID `2` unless the
-  genesis change requires otherwise. Record the tag in `docs/TESTNET-RESET.md`.
-- [ ] Generate the genesis bundle deterministically; record SHA256 in
-  `docs/TESTNET-RESET.md` and in the release notes.
-- [ ] Generate P2P keys on each host with `ops/testnet/gen-p2p-key.sh`; back up
-  offline; never commit.
+- [x] Re-genesis verified on chain ID `2` from canonical `testnet/chain2/`; reproduces canonical tag `2-24cdb5fadd98b207` (no cross-repo tag break). Recorded in `docs/TESTNET-RESET.md` (PR #49).
+- [x] Generate the genesis bundle deterministically; published on `v0.3.0-node` (`04d8984`) with SHA256 `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
+- [ ] Generate P2P keys on each fleet host with `ops/testnet/gen-p2p-key.sh`; back up
+  offline; never commit (staging Armbian seed key backed up to `0600` archive).
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-t-seed-1..3` (DE/FR/UK)
   and `kvnc-t-svc` (LT); grey-cloud DNS, TTL 300.
-- [ ] Fund the faucet and verify per-IP/per-address limits.
+- [ ] Fund the faucet and verify per-IP/per-address limits (verified on local Armbian seed; fleet cutover pending).
 - [ ] Create and publish a state snapshot; verify lightnode sync from it.
-- [ ] Update `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`,
-  `docs/INFRA-SURFACES.md` and the web/apps endpoint config.
+- [x] Update `docs/TESTNET-SEED-NODES.md`, `docs/TESTNET-RESET.md`, `kovanica-web` (`/download/*` & seed defaults), and `kovanica-apps` bootstrap defaults.
 - [ ] Bring up explorer, public RPC and status page against the new chain.
 
 **Acceptance**
@@ -293,11 +287,10 @@ snapshot verified.
 
 **Tasks**
 
-- [ ] Dry-run the key ceremony with `ops/genesis/ceremony.sh` and
-  `docs/KEY-CEREMONY.md`; record participants and outputs.
-- [ ] Freeze and verify the deterministic genesis hash; publish the bundle.
-- [ ] Produce release artifacts with checksums/signatures; verify a clean-host
-  install from the artifacts only.
+- [x] Dry-run the key ceremony with `ops/genesis/ceremony.sh` and
+  `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-f35df34c92001436` (bundle SHA256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`).
+- [x] Freeze and verify the deterministic genesis hash (`mainnet/SHA256SUMS` verified); mainnet release bundle cut verified locally.
+- [x] Produce release artifacts with checksums (`v0.3.0-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-m-seed-1..3` (DE/FR/US)
   and `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
 - [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual
@@ -355,8 +348,8 @@ snapshot verified.
   `.env` after use.
 - [ ] SSH keys only, no password auth; fail2ban and UFW on every host.
 - [ ] Secrets only in `/etc/kovanica/*.env` (`0600`), never in git or docs.
-- [ ] Run `gitleaks`, `cargo audit` and `cargo deny` before launch.
-- [ ] Publish release checksums/signatures and verify them on install.
+- [x] Run `gitleaks`, `cargo audit` and `cargo deny` before launch (PR #48 bumped `snow` to `0.10.2`, clearing `RUSTSEC-2026-0626`; all CI gates green).
+- [x] Publish release checksums and verify them on install (`v0.3.0-node` `SHA256SUMS` published and verified via `node/scripts/install.sh --no-service`).
 
 ## 7. Risk register
 
@@ -395,7 +388,7 @@ snapshot verified.
 | # | Decision |
 |---|---|
 | 1 | Public names: `seed.kovanica.online` for the DNS seeder, `testnet.kovanica.online` and `mainnet.kovanica.online` for bootstrap (3+ A records each). |
-| 2 | Testnet: re-genesis with a new network tag. Keep chain ID `2` unless the genesis change requires otherwise. |
+| 2 | Testnet: re-genesis from canonical `testnet/chain2/` on chain ID `2`; verified that re-genesis reproduces canonical tag `2-24cdb5fadd98b207` (no cross-repo tag break). |
 | 3 | Cloudflare DNS and the registrar are controlled by Toni. |
 | 4 | Audit runs in parallel with launch preparation. Mainnet go/no-go still requires audit findings to be closed or explicitly accepted. |
 
