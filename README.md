@@ -149,9 +149,8 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 │   └── README.md              # Links to Android, iOS, and Tauri desktop applications repo
 ├── docs/                      # Technical specifications, RFCs, ADRs, and guides
 │   ├── adr/                   # Architecture Decision Records (0001 Weighted Consensus [superseded], 0002 Keystore, 0003 Hybrid PoW + GHOSTDAG)
-│   ├── design/                # In-depth designs (epoch rotation, multi-proposer DAG)
-│   ├── rfcs/                  # Wire protocol RFCs (RFC-009 Vote Sync, RFC-010 Slashing [legacy/gated], RFC-011 Skips)
-│   └── archive/               # Historical plans, runbooks, and superseded drafts (README indexed)
+│   ├── design/                # In-depth designs (Stratum V1 miner compatibility)
+│   └── rfcs/                  # Wire protocol RFCs (RFC-001 through RFC-011)
 ├── ops/                       # Docker compose, genesis ceremony, benchmark, and monitoring configs
 └── scripts/                   # Validation, hook installation, and build helper scripts
 ```
@@ -413,11 +412,9 @@ Detailed architectural specifications and operational runbooks:
 - **Contract Execution & ABI:** [`docs/CONTRACTS.md`](docs/CONTRACTS.md) and [`docs/EXAMPLES.md`](docs/EXAMPLES.md)
 - **Gas & Metering Schedule:** [`docs/GAS_SCHEDULE.md`](docs/GAS_SCHEDULE.md)
 - **Signature & Domain Format:** [`docs/SIGNATURE_FORMAT.md`](docs/SIGNATURE_FORMAT.md)
-- **Governance Specification (historical/superseded under no-stake Hybrid PoW + GHOSTDAG):** [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md)
 - **Audit Scope & Threat Model:** [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md)
-- **Documentation Archive Index:** [`docs/archive/README.md`](docs/archive/README.md)
+- **Internal Pre-Audit Report:** [`docs/INTERNAL_PRE_AUDIT_2026_11.md`](docs/INTERNAL_PRE_AUDIT_2026_11.md)
 - **JSON-RPC Reference:** [`docs/RPC.md`](docs/RPC.md)
-- **Comprehensive 2026 Audit Report (point-in-time):** [`docs/AUDIT_REPORT_2026.md`](docs/AUDIT_REPORT_2026.md)
 - **Mainnet Launch & Monitoring Runbook (operational runbook for Hybrid PoW + GHOSTDAG):** [`docs/MAINNET-RUNBOOK.md`](docs/MAINNET-RUNBOOK.md)
 - **Genesis Key Ceremony Protocol (normative procedure; mainnet ceremony executed in #290, tag `1-f35df34c92001436`):** [`docs/KEY-CEREMONY.md`](docs/KEY-CEREMONY.md)
 - **Mainnet Launch Freeze Checklist:** [`docs/MAINNET-FREEZE-CHECKLIST.md`](docs/MAINNET-FREEZE-CHECKLIST.md)
