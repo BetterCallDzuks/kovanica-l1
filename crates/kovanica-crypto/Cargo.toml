@@ -1,6 +1,6 @@
 [package]
 name = "kovanica-crypto"
-version = "0.0.32"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 

@@ -1,6 +1,6 @@
 {
   "name": "@kovanica/comms",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "TS glue for the Kovanica comms app: comms identity + chain RPC access",
   "private": true,
   "type": "module",

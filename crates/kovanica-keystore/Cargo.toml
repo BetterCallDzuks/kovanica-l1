@@ -1,6 +1,6 @@
 [package]
 name = "kovanica-keystore"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Kovanica keystore v2 (Argon2id + XChaCha20-Poly1305)"

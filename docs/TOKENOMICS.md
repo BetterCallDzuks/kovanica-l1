@@ -2,7 +2,7 @@
 
 Canonical constants: `crates/kovanica-params`.
 
-**Version:** 0.3.0  
+**Version:** 1.0.0  
 **Status:** Approved by Toni (2026-11-06)
 
 ---
