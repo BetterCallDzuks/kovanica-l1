@@ -98,6 +98,29 @@ fn record_key(id: &VaultId) -> Vec<u8> {
     key
 }
 
+/// Pure-integer `u128 / u64` division that avoids `compiler-builtins::__udivmodti4`
+/// (whose `wasm32` lowering emits `f64` instructions rejected by deterministic `floats(false)` Wasmi).
+fn div_u128_by_u64(num: u128, den: u64) -> u128 {
+    debug_assert!(den != 0);
+    let den128 = den as u128;
+    if num < den128 {
+        return 0;
+    }
+    if num <= u64::MAX as u128 {
+        return ((num as u64) / den) as u128;
+    }
+    let mut quotient = 0u128;
+    let mut rem = 0u128;
+    for bit in (0..128).rev() {
+        rem = (rem << 1) | ((num >> bit) & 1);
+        if rem >= den128 {
+            rem -= den128;
+            quotient |= 1u128 << bit;
+        }
+    }
+    quotient
+}
+
 /// Domain-separated escrow address for a vault id: `hash(b"vault/escrow" || id)`.
 pub fn escrow_address(id: &VaultId) -> Address {
     let mut buf = Vec::with_capacity(b"vault/escrow".len() + id.len());
@@ -348,9 +371,7 @@ impl Vault {
                 }
                 let elapsed = now.saturating_sub(*start);
                 // simple linear: total * elapsed / duration (u128 intermediate)
-                self.total
-                    .saturating_mul(elapsed as u128)
-                    .saturating_div(duration as u128)
+                div_u128_by_u64(self.total.saturating_mul(elapsed as u128), duration)
             }
         }
     }
@@ -1122,5 +1143,24 @@ mod tests {
             unlock_at: 1_800_000_000,
         };
         assert!(Vault::create(&mut host, addr(BENEFICIARY), 100, s).is_ok());
+    }
+
+    #[test]
+    fn div_u128_by_u64_matches_native_division() {
+        let cases: &[(u128, u64)] = &[
+            (0, 1),
+            (0, u64::MAX),
+            (999, 1_000),
+            (1_000, 1_000),
+            (u64::MAX as u128, 3),
+            ((u64::MAX as u128) + 1, 2),
+            ((u64::MAX as u128) * 1_000_000 + 123_456, 999_983),
+            (u128::MAX, 1),
+            (u128::MAX, u64::MAX),
+            (u128::MAX - 7, 1_000_000_007),
+        ];
+        for &(num, den) in cases {
+            assert_eq!(div_u128_by_u64(num, den), num / (den as u128));
+        }
     }
 }
