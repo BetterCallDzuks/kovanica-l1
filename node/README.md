@@ -18,9 +18,9 @@ Chain 4 (`TESTNET_V2`) is **retired** and no longer registered: a binary built
 from current `main` refuses to start on it. See
 `docs/dev/CANONICAL-TESTNET-2.md`.
 
-## Install (kovanica-testnet, release `v0.3.0-node`)
+## Install (kovanica-testnet, release `v1.0.0-node`)
 
-The default installer downloads `v0.3.0-node`, writes a bootnode of
+The default installer downloads `v1.0.0-node`, writes a bootnode of
 `testnet.kovanica.online:8000` (DNS name only; every A record is used), and refuses to finish unless
 `kovanica-node network-tag` prints `2-24cdb5fadd98b207`.
 
@@ -173,16 +173,16 @@ blocked status: [`docs/FAUCET-FUNDING.md`](../docs/FAUCET-FUNDING.md).
 ## Cutting a release
 
 ```sh
-git tag -a v0.3.0-node <merge SHA> -m "kovanica-node 0.3.0 (kovanica-testnet)"
-git push origin v0.3.0-node
+git tag -a v1.0.0-node <merge SHA> -m "kovanica-node 1.0.0 (kovanica-testnet)"
+git push origin v1.0.0-node
 ```
 
 The workflow builds both architectures, fails unless `network-tag` prints
 `2-24cdb5fadd98b207`, and on a tag publishes the tarballs, the
 kovanica-testnet genesis bundle and `SHA256SUMS`. `workflow_dispatch` builds
 the same artifacts and does not publish. The installer defaults to
-`VERSION=0.3.0` and pins that network tag. Earlier tags `v0.1.0-node` and
-`v0.2.0-node` stay where they are.
+`VERSION=1.0.0` and pins that network tag. Earlier tags `v0.1.0-node`,
+`v0.2.0-node` and `v0.3.0-node` stay where they are.
 
 > The release workflow cuts the kovanica-testnet bundle from `testnet/chain2/`
 > with `kovanica-node genesis-bundle --chain-id 2` and requires the computed
