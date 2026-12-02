@@ -170,7 +170,7 @@ Under PRO-53, transaction fees on hybrid NO-stake networks (kovanica-mainnet (ch
 
 | Constant | Canonical value |
 |----------|-----------------|
-| `DECIMALS` / `ONE_KUNA` | 9 decimals, 1 KVNC = 1 000 000 000 base units |
+| `DECIMALS` / `ONE_KVNC` | 9 decimals, 1 KVNC = 1 000 000 000 base units (legacy alias `ONE_KUNA`) |
 | `TOTAL_SUPPLY` | 90 200 000 KVNC (hard cap) |
 | `FOUNDER_PREMINE` | 200 000 KVNC |
 | `GENESIS_VALIDATOR_ALLOCATION` | 1 000 000 KVNC (legacy) |
@@ -182,12 +182,13 @@ Under PRO-53, transaction fees on hybrid NO-stake networks (kovanica-mainnet (ch
 | `SUBSIDY_ERA_BLOCKS` | 8 100 000 blocks per era (legacy) |
 | `SUBSIDY_ERA_BLOCKS_NO_STAKE_82M` | 8 200 000 blocks per era (new NO-stake) |
 | `DECAY_NUM` / `DECAY_DEN` | × ¾ per era |
-| `LEADER_INTERVAL_SECS` | 12 (4 s round × wave 3) |
-| `BLOCKS_PER_YEAR` | 2 628 000 (treasury vesting conversion only) |
-| `EPOCH_ROUNDS` | epoch = 8 h = 7200 DAG rounds = 2400 leader heights |
-| `MIN_VALIDATOR_STAKE` | 50 000 KVNC |
-| `MIN_ACTIVE_VALIDATORS` / `MAX_ACTIVE_VALIDATORS` | 15 / 21 |
-| `UNBONDING_ROUNDS` | 100 000 committed leader blocks (~13.9 days at 12 s/leader) |
+| `HYBRID_BLOCKS_PER_YEAR` | 7 884 000 (4 s hybrid cadence; treasury vesting on Hybrid PoW + GHOSTDAG chains) |
+| `LEADER_INTERVAL_SECS` | 12 (4 s round × wave 3; legacy Mysticeti, non-consensus under hybrid) |
+| `BLOCKS_PER_YEAR` | 2 628 000 (legacy 12 s Mysticeti leader vesting conversion only) |
+| `EPOCH_ROUNDS` | epoch = 8 h = 7200 DAG rounds = 2400 leader heights (legacy, non-consensus under hybrid) |
+| `MIN_VALIDATOR_STAKE` | 50 000 KVNC (legacy, non-consensus under hybrid) |
+| `MIN_ACTIVE_VALIDATORS` / `MAX_ACTIVE_VALIDATORS` | 15 / 21 (legacy, non-consensus under hybrid) |
+| `UNBONDING_ROUNDS` | 100 000 committed leader blocks (~13.9 days at 12 s/leader; legacy, non-consensus under hybrid) |
 
 ### 7.2 Genesis validator allocation split (Legacy Networks)
 
