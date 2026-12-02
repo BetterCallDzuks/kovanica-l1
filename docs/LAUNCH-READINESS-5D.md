@@ -237,8 +237,7 @@ with one command, repeatably.
   unattended-upgrades, sysctl, log rotation (role implemented in PR #46).
 - [x] `kovanica`: install release binary + checksum, create `/etc/kovanica`,
   `/var/lib/kovanica*`, install `ops/systemd/*`, render env files with `0600` (role implemented in PR #46).
-- [ ] Add missing units if confirmed missing: `kovanica-rpc.service`,
-  `kovanica-indexer.service`, `kovanica-web.service` (or document how they run).
+- [x] Add missing units if confirmed missing: `kovanica-indexer.service` + `kovanica-indexer.env.example` and `kovanica-web.service` + `kovanica-web.env.example` added under `ops/systemd/`; documented in `ops/systemd/README.md` that JSON-RPC/WS runs embedded inside `kovanica-node.service` (no standalone `kovanica-rpc` binary).
 - [x] Nginx/certbot: web, explorer, RPC, faucet (role implemented in PR #47; P2P stays direct TCP 8000 and is never proxied by Cloudflare).
 - [ ] DNS (owner: Toni, Cloudflare): create/update grey-cloud records for
   `testnet.kovanica.online` and `mainnet.kovanica.online` (3+ A records each) and

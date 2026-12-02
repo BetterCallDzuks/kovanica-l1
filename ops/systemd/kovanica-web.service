@@ -1,0 +1,63 @@
+[Unit]
+Description=Kovanica Web Portal & Explorer (Nitro Node Server)
+Documentation=https://github.com/BetterCallDzuks/kovanica-web
+After=network-online.target kovanica-node.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=kovanica
+Group=kovanica
+UMask=0027
+WorkingDirectory=/opt/kovanica-web
+ConfigurationDirectory=kovanica
+
+# Default to loopback bind behind nginx (override in /etc/kovanica/kovanica-web.env)
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+
+# Load environment configuration overrides (mode 0600; never commit real secrets)
+EnvironmentFile=-/etc/kovanica/kovanica-web.env
+
+# Built with `npm run build:vps` (NITRO_PRESET=node-server) in kovanica-web
+# Override Node path via `systemctl edit kovanica-web.service` if Node lives in /usr/local/bin/node
+ExecStart=/usr/bin/node /opt/kovanica-web/.output/server/index.mjs
+
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=16384
+
+# Resource budget conforming to 2-4 GB VPS footprint
+MemoryMax=512M
+MemoryAccounting=yes
+
+# Sandboxing and security hardening
+# Note: MemoryDenyWriteExecute is intentionally omitted because Node.js / V8 JIT requires W+X pages.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/kovanica
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
