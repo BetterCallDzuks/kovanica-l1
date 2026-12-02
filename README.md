@@ -428,12 +428,12 @@ The Kovanica project uses four versioning schemes:
 
 | Scheme | What it versions | Example | Source of truth |
 |--------|-----------------|---------|-----------------|
-| **Rust workspace** | All `kovanica-*` crates in `kovanica-l1` | `1.0.0` | `kovanica-l1/Cargo.toml` (`version.workspace`) |
-| **Node release** | `kovanica-node` binary releases (per network tag) | `v1.0.0-node` | Git tag `vX.Y.Z-node` on `kovanica-l1`; `X.Y.Z` must match the workspace version |
+| **Rust workspace** | All `kovanica-*` crates in `kovanica-l1` | `1.0.1` | `kovanica-l1/Cargo.toml` (`version.workspace`) |
+| **Node release** | `kovanica-node` binary releases (per network tag) | `v1.0.1-node` | Git tag `vX.Y.Z-node` on `kovanica-l1`; `X.Y.Z` must match the workspace version |
 | **Mainnet RC** | Mainnet release candidate | `v1.0.0-mainnet` | Planned Git tag on `kovanica-l1` |
 | **TS SDK** | `kovanica-sdk` TypeScript package | `v1.0.0` | `kovanica-sdk/package.json` |
 
-The Rust workspace version (`1.0.0`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-24cdb5fadd98b207`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the next node release must be tagged `v1.0.0-node` (the existing `v0.3.0-node` release remains valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
+The Rust workspace version (`1.0.1`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-24cdb5fadd98b207`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the current node release is tagged `v1.0.1-node` (earlier `v1.0.0-node` and `v0.3.0-node` releases remain valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
 
 In `STATE.md`, the reference to `kovanica-sdk ... (v0.3.0)` refers to the **TypeScript SDK package** (`kovanica-sdk/package.json`), not the Rust workspace crate.
 

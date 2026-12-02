@@ -2,8 +2,8 @@ apiVersion: v2
 name: kovanica
 description: Production Helm chart for deploying Kovanica (KVNC) blockchain nodes
 type: application
-version: 1.0.0
-appVersion: "1.0.0"
+version: 1.0.1
+appVersion: "1.0.1"
 keywords:
   - blockchain
   - layer-1

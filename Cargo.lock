@@ -2525,7 +2525,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-bench"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "bincode",
@@ -2544,7 +2544,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-bridge"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-cli"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2588,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-codec"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-types",
@@ -2598,14 +2598,14 @@ dependencies = [
 
 [[package]]
 name = "kovanica-common"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "blake3",
 ]
 
 [[package]]
 name = "kovanica-comms-core"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "hex",
  "kovanica-common",
@@ -2613,7 +2613,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-comms-crypto"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305 0.10.1",
@@ -2630,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-comms-relay"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "axum",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-consensus"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "async-trait",
  "kovanica-crypto",
@@ -2675,7 +2675,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-consensus-sim"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -2694,7 +2694,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-contract-sdk"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -2705,7 +2705,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-crypto"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "blake3",
  "ecvrf",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-dag"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-crypto",
@@ -2740,11 +2740,11 @@ dependencies = [
 
 [[package]]
 name = "kovanica-devnet"
-version = "1.0.0"
+version = \"1.0.1\"
 
 [[package]]
 name = "kovanica-escrow"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-execution"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-bridge",
@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-faucet"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "axum",
@@ -2812,7 +2812,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-fee"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "kovanica-params",
  "kovanica-types",
@@ -2820,7 +2820,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-ffi"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "jni 0.21.1",
  "kovanica-types",
@@ -2830,14 +2830,14 @@ dependencies = [
 
 [[package]]
 name = "kovanica-governance"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kovanica-htlc"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-hw-signer"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "kovanica-common",
  "kovanica-crypto",
@@ -2854,7 +2854,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-indexer"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2884,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-keystore"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-light"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "blake3",
  "hex",
@@ -2916,7 +2916,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-light-ffi"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "bincode",
@@ -2943,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-light-proofs"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "blake3",
  "kovanica-crypto",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-lightnode"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "bincode",
@@ -2971,7 +2971,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-mempool"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-crypto",
@@ -2989,7 +2989,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-migrate"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "clap",
@@ -2998,7 +2998,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-multisig"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3007,7 +3007,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-name-registry"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3021,7 +3021,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-network"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "async-trait",
  "bincode",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-nft"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3055,7 +3055,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-node"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3093,14 +3093,14 @@ dependencies = [
 
 [[package]]
 name = "kovanica-oracle"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kovanica-p2p-identity"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-crypto",
@@ -3113,11 +3113,11 @@ dependencies = [
 
 [[package]]
 name = "kovanica-params"
-version = "1.0.0"
+version = \"1.0.1\"
 
 [[package]]
 name = "kovanica-rpc"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "axum",
  "bincode",
@@ -3155,7 +3155,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-runtime"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bytes",
  "kovanica-common",
@@ -3171,7 +3171,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-rwa"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3180,7 +3180,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-scheduler"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-sdk"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "async-trait",
  "axum",
@@ -3211,7 +3211,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-snapshot"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3226,7 +3226,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-staking"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-params",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-storage"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "blake3",
@@ -3256,7 +3256,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-stratum"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
  "axum",
@@ -3287,14 +3287,14 @@ dependencies = [
 
 [[package]]
 name = "kovanica-sync"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "anyhow",
 ]
 
 [[package]]
 name = "kovanica-token"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3303,7 +3303,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-types"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "blake3",
@@ -3319,7 +3319,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-vault"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "bincode",
  "kovanica-common",
@@ -3328,7 +3328,7 @@ dependencies = [
 
 [[package]]
 name = "kovanica-wallet-core"
-version = "1.0.0"
+version = \"1.0.1\"
 dependencies = [
  "argon2",
  "async-trait",
