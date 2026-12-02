@@ -159,13 +159,6 @@ impl PoolState {
         hashes.iter().filter(|h| self.remove(h).is_some()).count()
     }
 
-    /// Lowest fee-rate queued transaction, if any.
-    fn lowest_queued(&self) -> Option<(u64, Hash)> {
-        self.by_fee_rate
-            .iter()
-            .find_map(|(rate, queue)| queue.back().map(|h| (*rate, *h)))
-    }
-
     /// Put in-flight entries older than `timeout` back in the queue.
     pub fn requeue_stale(&mut self, now: Instant, timeout: Duration) -> usize {
         let stale: Vec<(Hash, u64)> = self
