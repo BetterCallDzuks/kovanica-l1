@@ -1491,83 +1491,101 @@ impl ExecutionContext {
         let mut all_events = Vec::new();
         let mut last_deployed: Option<Address> = None;
         let post_nonce = pre_nonce.saturating_add(1);
+        let mut call_journals: Vec<contracts::WriteJournal> = Vec::new();
 
-        for (idx, action) in actions.iter().enumerate() {
-            match action {
-                kovanica_types::BatchAction::Transfer { to, amount } => {
-                    let ev = self.execute_transfer(txn, storage, from, *to, *amount)?;
-                    all_events.extend(ev);
-                }
-                kovanica_types::BatchAction::Deploy { code } => {
-                    if code.is_empty() {
-                        return Err(ExecutionError::Validation(
-                            "Empty contract code in batch".to_string(),
-                        ));
+        let batch_result: Result<Vec<ContractEvent>, ExecutionError> = (|| {
+            for (idx, action) in actions.iter().enumerate() {
+                match action {
+                    kovanica_types::BatchAction::Transfer { to, amount } => {
+                        let ev = self.execute_transfer(txn, storage, from, *to, *amount)?;
+                        all_events.extend(ev);
                     }
-                    let contract_addr = derive_batch_contract_address(from, post_nonce, idx);
-                    if contract_hardening_active {
-                        let existing = storage
-                            .state()
-                            .get_account_or_default_write(txn, &contract_addr)?;
-                        if !existing.code.is_empty() {
+                    kovanica_types::BatchAction::Deploy { code } => {
+                        if code.is_empty() {
                             return Err(ExecutionError::Validation(
-                                "Contract address already has code".to_string(),
+                                "Empty contract code in batch".to_string(),
                             ));
                         }
-                        self.contract_runner.validate_module(code).map_err(|_| {
-                            ExecutionError::Validation("Invalid contract bytecode".to_string())
-                        })?;
+                        let contract_addr = derive_batch_contract_address(from, post_nonce, idx);
+                        if contract_hardening_active {
+                            let existing = storage
+                                .state()
+                                .get_account_or_default_write(txn, &contract_addr)?;
+                            if !existing.code.is_empty() {
+                                return Err(ExecutionError::Validation(
+                                    "Contract address already has code".to_string(),
+                                ));
+                            }
+                            self.contract_runner.validate_module(code).map_err(|_| {
+                                ExecutionError::Validation("Invalid contract bytecode".to_string())
+                            })?;
+                        }
+                        let code_hash =
+                            storage
+                                .state()
+                                .deploy_contract(txn, &contract_addr, code.clone())?;
+                        all_events.push(ContractEvent {
+                            address: contract_addr,
+                            topic: b"deploy".to_vec(),
+                            data: bincode::serialize(&(&contract_addr, &code_hash))
+                                .map_err(|e| ExecutionError::Other(e.to_string()))?,
+                        });
+                        last_deployed = Some(contract_addr);
                     }
-                    let code_hash =
-                        storage
-                            .state()
-                            .deploy_contract(txn, &contract_addr, code.clone())?;
-                    all_events.push(ContractEvent {
-                        address: contract_addr,
-                        topic: b"deploy".to_vec(),
-                        data: bincode::serialize(&(&contract_addr, &code_hash))
-                            .map_err(|e| ExecutionError::Other(e.to_string()))?,
-                    });
-                    last_deployed = Some(contract_addr);
-                }
-                kovanica_types::BatchAction::Call {
-                    contract,
-                    value,
-                    method,
-                    args,
-                    gas_limit,
-                } => {
-                    let resolved_contract = if *contract == Address([0u8; 32]) {
-                        last_deployed.ok_or_else(|| {
-                            ExecutionError::Validation(
-                                "Batch Call with zero contract requires a prior Deploy in the batch"
-                                    .to_string(),
-                            )
-                        })?
-                    } else {
-                        *contract
-                    };
-                    let mut action_gas = 0u64;
-                    let ev = self.execute_call(
-                        txn,
-                        storage,
-                        from,
-                        resolved_contract,
-                        *value,
+                    kovanica_types::BatchAction::Call {
+                        contract,
+                        value,
                         method,
                         args,
-                        *gas_limit,
-                        committed_height,
-                        gas_hardening_active,
-                        contract_hardening_active,
-                        &mut action_gas,
-                    )?;
-                    *gas_used_out = gas_used_out.saturating_add(action_gas);
-                    all_events.extend(ev);
+                        gas_limit,
+                    } => {
+                        let resolved_contract = if *contract == Address([0u8; 32]) {
+                            last_deployed.ok_or_else(|| {
+                                ExecutionError::Validation(
+                                    "Batch Call with zero contract requires a prior Deploy in the batch"
+                                        .to_string(),
+                                )
+                            })?
+                        } else {
+                            *contract
+                        };
+                        let mut action_gas = 0u64;
+                        let call_res = self.execute_call_with_journal(
+                            txn,
+                            storage,
+                            from,
+                            resolved_contract,
+                            *value,
+                            method,
+                            args,
+                            *gas_limit,
+                            committed_height,
+                            gas_hardening_active,
+                            contract_hardening_active,
+                            &mut action_gas,
+                        );
+                        *gas_used_out = gas_used_out.saturating_add(action_gas);
+                        let (ev, journal) = call_res?;
+                        if let Some(j) = journal {
+                            call_journals.push(j);
+                        }
+                        all_events.extend(ev);
+                    }
                 }
             }
+            Ok(all_events)
+        })();
+
+        if let Err(err) = batch_result {
+            // Atomically unwind every CONTRACT_STORAGE and ACCOUNTS mutation
+            // flushed by earlier succeeded BatchAction::Call entries (including
+            // CPI child storage and third-party kovanica_transfer recipients).
+            for journal in call_journals.into_iter().rev() {
+                journal.restore(txn)?;
+            }
+            return Err(err);
         }
-        Ok(all_events)
+        batch_result
     }
 
     fn execute_deploy(
@@ -1671,6 +1689,47 @@ impl ExecutionContext {
         contract_hardening_active: bool,
         gas_used: &mut u64,
     ) -> Result<Vec<ContractEvent>, ExecutionError> {
+        self.execute_call_with_journal(
+            txn,
+            storage,
+            from,
+            contract,
+            value,
+            method,
+            args,
+            gas_limit,
+            block_height,
+            gas_hardening_active,
+            contract_hardening_active,
+            gas_used,
+        )
+        .map(|(events, _)| events)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn execute_call_with_journal(
+        &mut self,
+        txn: &mut WriteTransaction,
+        storage: &Storage,
+        from: &Address,
+        contract: Address,
+        value: u64,
+        method: &str,
+        args: &[u8],
+        gas_limit: u64,
+        block_height: u64,
+        gas_hardening_active: bool,
+        contract_hardening_active: bool,
+        gas_used: &mut u64,
+    ) -> Result<(Vec<ContractEvent>, Option<contracts::WriteJournal>), ExecutionError> {
+        // Hard gas cap (activation-gated): covers direct `Call` and unwrapped
+        // `Sponsored(Call)` transactions that might bypass block/mempool checks.
+        if gas_hardening_active && gas_limit > MAX_TX_GAS_LIMIT {
+            return Err(ExecutionError::Validation(format!(
+                "Call gas limit {gas_limit} exceeds MAX_TX_GAS_LIMIT {MAX_TX_GAS_LIMIT}"
+            )));
+        }
+
         // Check contract exists
         let contract_account = storage
             .state()
@@ -1734,11 +1793,11 @@ impl ExecutionContext {
             config: &config,
         };
 
-        let (_, events) = self
+        let (_, events, journal) = self
             .contract_runner
-            .execute_wasm_call_with_gas(wasm_call, gas_used)?;
+            .execute_wasm_call_with_gas_and_journal(wasm_call, gas_used)?;
 
-        Ok(events)
+        Ok((events, journal))
     }
 
     /// Apply double-sign evidence: slash 5% (SLASH_PCT_BPS) of the

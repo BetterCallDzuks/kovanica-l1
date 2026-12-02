@@ -608,12 +608,33 @@ impl BlockManager {
         // backstop for transactions that arrive inside a block without ever
         // passing through the pool.
         if gas_hardening_active {
-            if let kovanica_types::TransactionKind::Call { gas_limit, .. } = &tx.kind {
-                if *gas_limit > MAX_TX_GAS_LIMIT {
-                    return Err(BlockManagerError::InvalidBlock(format!(
-                        "Transaction gas limit {gas_limit} exceeds maximum {MAX_TX_GAS_LIMIT}"
-                    )));
+            let effective_kind = match &tx.kind {
+                kovanica_types::TransactionKind::Sponsored { inner, .. } => inner.as_ref(),
+                other => other,
+            };
+            match effective_kind {
+                kovanica_types::TransactionKind::Call { gas_limit, .. } => {
+                    if *gas_limit > MAX_TX_GAS_LIMIT {
+                        return Err(BlockManagerError::InvalidBlock(format!(
+                            "Transaction gas limit {gas_limit} exceeds maximum {MAX_TX_GAS_LIMIT}"
+                        )));
+                    }
                 }
+                kovanica_types::TransactionKind::Batch { actions } => {
+                    let total_gas: u64 = actions
+                        .iter()
+                        .map(|a| match a {
+                            kovanica_types::BatchAction::Call { gas_limit, .. } => *gas_limit,
+                            _ => 0,
+                        })
+                        .fold(0u64, u64::saturating_add);
+                    if total_gas > MAX_TX_GAS_LIMIT {
+                        return Err(BlockManagerError::InvalidBlock(format!(
+                            "Batch gas limit {total_gas} exceeds maximum {MAX_TX_GAS_LIMIT}"
+                        )));
+                    }
+                }
+                _ => {}
             }
         }
 
