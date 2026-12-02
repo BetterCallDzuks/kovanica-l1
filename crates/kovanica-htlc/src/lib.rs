@@ -697,14 +697,22 @@ mod tests {
         let unix_expiry: Timestamp = 1_800_000_000; // ~Jan 2027 as unix seconds
         assert!(kovanica_common::looks_like_unix_seconds(unix_expiry));
 
-        // Height clock near genesis.
+        // Height clock near genesis (explicit legacy inert gate).
         let mut host = funded_host(
             sender,
             addr(9),
             1_000,
             kovanica_common::contract_time_from_height(100),
         );
-        let id = Htlc::create(&mut host, claimer, 100, hash(b"secret"), unix_expiry).unwrap();
+        let id = Htlc::create_with_gate(
+            &mut host,
+            claimer,
+            100,
+            hash(b"secret"),
+            unix_expiry,
+            kovanica_common::Height::MAX,
+        )
+        .unwrap();
 
         // ~38 years of 12 s leaders later (100 million heights): refund is
         // still refused as NotExpired.
@@ -753,15 +761,15 @@ mod tests {
         assert_eq!(host.balance_of(&sender), 900);
     }
 
-    /// The public entry point keeps today's behaviour until the gate is
-    /// deliberately switched on.
+    /// The public entry point rejects unix-seconds expiries from genesis (0).
     #[test]
-    fn public_create_still_accepts_unix_seconds_while_the_gate_is_inert() {
-        assert_eq!(
-            kovanica_common::REJECT_UNIX_SECONDS_FROM_HEIGHT,
-            kovanica_common::Height::MAX
-        );
+    fn public_create_rejects_unix_seconds_from_genesis() {
+        assert_eq!(kovanica_common::REJECT_UNIX_SECONDS_FROM_HEIGHT, 0);
         let mut host = funded_host(addr(1), addr(9), 1_000, 100);
-        assert!(Htlc::create(&mut host, addr(2), 100, hash(b"s"), 1_800_000_000).is_ok());
+        assert_eq!(
+            Htlc::create(&mut host, addr(2), 100, hash(b"s"), 1_800_000_000),
+            Err(ContractError::InvalidInput)
+        );
+        assert_eq!(host.balance_of(&addr(1)), 1_000);
     }
 }

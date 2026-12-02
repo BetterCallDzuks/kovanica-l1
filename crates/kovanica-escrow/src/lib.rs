@@ -285,4 +285,14 @@ mod tests {
         let res = create(&mut host, parties, 1, 100, 100);
         assert_eq!(res, Err(ContractError::AlreadyExists));
     }
+
+    #[test]
+    fn create_rejects_unix_seconds_deadline_from_genesis() {
+        let c = addr(9);
+        let mut host = funded_host(addr(1), c, 1_000, 10);
+        let parties = vec![addr(2)];
+        let res = create(&mut host, parties, 1, 100, 1_800_000_000);
+        assert_eq!(res, Err(ContractError::InvalidInput));
+        assert_eq!(host.balance_of(&addr(1)), 1_000);
+    }
 }

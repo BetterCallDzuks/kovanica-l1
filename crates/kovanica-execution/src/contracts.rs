@@ -2146,7 +2146,9 @@ pub(crate) mod tests {
         assert_eq!(native_balance(&storage, &beneficiary), 500);
         assert_eq!(custody(&storage, &contract, &escrow), 500);
 
-        // Creator cancels and reclaims the unclaimed rest.
+        // Creator cancels at t=160 (60% vested = 600, 400 unvested):
+        // creator reclaims only the unvested 400; 100 remains protected in
+        // custody for the beneficiary to claim.
         execute_contract_call(
             "vault_cancel",
             contract,
@@ -2157,7 +2159,25 @@ pub(crate) mod tests {
             &storage,
         )
         .expect("vault_cancel");
-        assert_eq!(native_balance(&storage, &creator), 500);
+        assert_eq!(native_balance(&storage, &creator), 400);
+        assert_eq!(native_balance(&storage, &contract), 100);
+        assert_eq!(custody(&storage, &contract, &escrow), 100);
+        assert_eq!(custody_total(&storage, &contract), 100);
+
+        // Beneficiary claims the protected vested remainder (100).
+        let out = execute_contract_call(
+            "vault_claim",
+            contract,
+            beneficiary,
+            4,
+            170,
+            &id_args,
+            &storage,
+        )
+        .expect("post-cancel vested claim");
+        let remaining_claimed: Amount = bincode::deserialize(&out).expect("claimed");
+        assert_eq!(remaining_claimed, 100);
+        assert_eq!(native_balance(&storage, &beneficiary), 600);
         assert_eq!(native_balance(&storage, &contract), 0);
         assert_eq!(custody(&storage, &contract, &escrow), 0);
         assert_eq!(custody_total(&storage, &contract), 0);
@@ -3503,7 +3523,9 @@ pub(crate) mod tests {
             .expect_err("non-creator cancel must fail");
         assert_contract_err(&unauth_cancel, ContractError::Unauthorized);
 
-        // 6. Creator cancels: remaining 1_000 returns to creator
+        // 6. Creator cancels at t=2_100 (55% vested = 1_100, 900 unvested):
+        // creator receives only unvested 900; 100 stays protected in custody
+        // for the beneficiary to claim.
         runner
             .execute_wasm_call(WasmCall {
                 wasm: &wasm,
@@ -3519,7 +3541,29 @@ pub(crate) mod tests {
                 config: &config,
             })
             .expect("vault_cancel");
-        assert_eq!(native_balance(&storage, &creator), 9_000);
+        assert_eq!(native_balance(&storage, &creator), 8_900);
+        assert_eq!(native_balance(&storage, &contract), 100);
+        assert_eq!(custody_total(&storage, &contract), 100);
+
+        // 6b. Beneficiary claims the remaining 100 vested before cancel.
+        let (final_claim_out, _) = runner
+            .execute_wasm_call(WasmCall {
+                wasm: &wasm,
+                entry: "vault_claim",
+                contract,
+                caller: beneficiary,
+                height: 6,
+                timestamp: 2_150,
+                args: &claim_args,
+                storage: &storage,
+                txn: None,
+                value: 0,
+                config: &config,
+            })
+            .expect("post-cancel vested claim");
+        let final_claimed: Amount = bincode::deserialize(&final_claim_out).expect("amount");
+        assert_eq!(final_claimed, 100);
+        assert_eq!(native_balance(&storage, &beneficiary), 1_100);
         assert_eq!(native_balance(&storage, &contract), 0);
         assert_eq!(custody_total(&storage, &contract), 0);
 

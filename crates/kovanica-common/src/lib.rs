@@ -76,13 +76,12 @@ pub const fn looks_like_unix_seconds(t: u64) -> bool {
 }
 
 /// Activation height for rejecting unix-seconds-looking contract times when an
-/// HTLC / vault is created.
+/// HTLC / vault / escrow is created.
 ///
-/// Rejecting a value that was accepted before changes which transactions
-/// succeed, so — like the other hardening gates — it stays `Height::MAX`
-/// (inert) until it is switched on for every validator at a coordinated
-/// genesis reset. The comparison is against [`Host::block_height`].
-pub const REJECT_UNIX_SECONDS_FROM_HEIGHT: Height = Height::MAX;
+/// Active from genesis (`0`), matching the other contract hardening rules on
+/// fresh Mainnet/Testnet/Devnet chains. The comparison is against
+/// [`Host::block_height`].
+pub const REJECT_UNIX_SECONDS_FROM_HEIGHT: Height = 0;
 
 /// Validate one expiry / unlock / vesting time at creation.
 ///
@@ -126,11 +125,13 @@ mod time_tests {
     #[test]
     fn check_contract_time_is_gated_and_only_flags_unix_seconds() {
         let unix = 1_800_000_000;
-        // Gate inert: everything passes (today's production behaviour).
+        // Gate inert (explicit Height::MAX): everything passes.
         assert_eq!(check_contract_time(10, unix, Height::MAX), Ok(()));
+        // Production constant is active from genesis (0).
+        assert_eq!(REJECT_UNIX_SECONDS_FROM_HEIGHT, 0);
         assert_eq!(
             check_contract_time(10, unix, REJECT_UNIX_SECONDS_FROM_HEIGHT),
-            Ok(())
+            Err(ContractError::InvalidInput)
         );
         // Gate active: unix-looking time rejected, plausible heights accepted.
         assert_eq!(
