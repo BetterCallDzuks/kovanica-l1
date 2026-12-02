@@ -1,17 +1,20 @@
 //! Stratum mining job tracking and block template reconstruction.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 
 use kovanica_types::block::{compact_to_target, BlockHeader};
-use kovanica_types::Address;
+use kovanica_types::{Address, Hash};
 
 /// Maximum number of historical jobs retained for share submission verification.
 pub const MAX_JOB_HISTORY: usize = 64;
+
+/// Maximum number of submitted block PoW hashes tracked for upstream `submitWork` deduplication.
+pub const MAX_SUBMITTED_BLOCK_HISTORY: usize = 256;
 
 /// A discrete mining job assigned to workers.
 #[derive(Debug, Clone)]
@@ -94,6 +97,8 @@ pub struct JobManager {
     current_job: RwLock<Option<Arc<Job>>>,
     jobs: RwLock<HashMap<String, Arc<Job>>>,
     job_order: RwLock<VecDeque<String>>,
+    submitted_blocks: Mutex<HashSet<Hash>>,
+    submitted_blocks_order: Mutex<VecDeque<Hash>>,
 }
 
 impl JobManager {
@@ -104,7 +109,32 @@ impl JobManager {
             current_job: RwLock::new(None),
             jobs: RwLock::new(HashMap::new()),
             job_order: RwLock::new(VecDeque::with_capacity(MAX_JOB_HISTORY)),
+            submitted_blocks: Mutex::new(HashSet::new()),
+            submitted_blocks_order: Mutex::new(VecDeque::with_capacity(
+                MAX_SUBMITTED_BLOCK_HISTORY,
+            )),
         }
+    }
+
+    /// Record a solved block's `pow_hash` before spawning upstream `kovanica_submitWork`.
+    /// Returns `true` if this is the first time the block is being submitted, or `false`
+    /// if another session/submission already forwarded it.
+    pub fn mark_block_submitted(&self, pow_hash: Hash) -> bool {
+        let mut set = self.submitted_blocks.lock();
+        if set.contains(&pow_hash) {
+            return false;
+        }
+        let mut order = self.submitted_blocks_order.lock();
+        while set.len() >= MAX_SUBMITTED_BLOCK_HISTORY {
+            if let Some(oldest) = order.pop_front() {
+                set.remove(&oldest);
+            } else {
+                break;
+            }
+        }
+        order.push_back(pow_hash);
+        set.insert(pow_hash);
+        true
     }
 
     /// Register a new block template job, making it the active job.

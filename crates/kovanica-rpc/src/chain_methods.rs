@@ -1269,7 +1269,16 @@ pub async fn handle_get_logs(params: Value, state: RpcState) -> Result<Value, Rp
     if effective_from > to {
         return Ok(json!([]));
     }
-    let block_span = to - effective_from + 1;
+    let Some(block_span) = to
+        .checked_sub(effective_from)
+        .and_then(|diff| diff.checked_add(1))
+    else {
+        RPC_GET_LOGS_TRUNCATED_TOTAL.fetch_add(1, Ordering::Relaxed);
+        RPC_GET_LOGS_MAX_SPAN_REJECTED_TOTAL.fetch_add(1, Ordering::Relaxed);
+        return Err(RpcError::InvalidParams(format!(
+            "getLogs: block range exceeds the maximum of {MAX_GET_LOGS_BLOCK_RANGE} blocks",
+        )));
+    };
     if block_span > MAX_GET_LOGS_BLOCK_RANGE {
         RPC_GET_LOGS_TRUNCATED_TOTAL.fetch_add(1, Ordering::Relaxed);
         RPC_GET_LOGS_MAX_SPAN_REJECTED_TOTAL.fetch_add(1, Ordering::Relaxed);
@@ -1286,11 +1295,16 @@ pub async fn handle_get_logs(params: Value, state: RpcState) -> Result<Value, Rp
         )));
     }
 
+    let scan_to = to.min(latest);
     let addresses = parse_address_filter(filter.get("address"), served_chain_id(&state))?;
     let topics = parse_topics_filter(filter.get("topics"))?;
 
-    let scanned = kovanica_execution::receipts_in_height_range(&state.storage, effective_from, to)
-        .map_err(internal)?;
+    let scanned = if effective_from > scan_to {
+        Vec::new()
+    } else {
+        kovanica_execution::receipts_in_height_range(&state.storage, effective_from, scan_to)
+            .map_err(internal)?
+    };
     RPC_GET_LOGS_BLOCKS_SCANNED_TOTAL.fetch_add(block_span, Ordering::Relaxed);
 
     let mut logs: Vec<Value> = Vec::new();
@@ -1989,10 +2003,11 @@ fn simulate_call_internal(call_obj: &Value, state: &RpcState) -> Result<(u64, Ve
         Vec::new()
     };
 
-    // Parse "gas" / gas_limit
+    // Parse "gas" / gas_limit (strictly capped to MAX_TX_GAS_LIMIT so callers
+    // cannot pass u64::MAX and stall Wasmi execution).
     let gas_limit = if let Some(gas_val) = call_obj.get("gas") {
         if !gas_val.is_null() {
-            parse_u64(gas_val, "gas")?
+            parse_u64(gas_val, "gas")?.min(kovanica_execution::MAX_TX_GAS_LIMIT)
         } else {
             kovanica_execution::MAX_TX_GAS_LIMIT
         }
@@ -2093,13 +2108,31 @@ fn detect_entry_point(data: &[u8]) -> Option<(&'static str, &[u8])> {
     None
 }
 
+/// Bounds concurrent blocking Wasmi simulations (`eth_call` / `eth_estimateGas`)
+/// so RPC callers cannot saturate the blocking thread pool or RAM on 2-4 GB hosts.
+static SIMULATE_CALL_SEMAPHORE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+
+async fn run_simulate_call_blocking(
+    call_obj: Value,
+    state: RpcState,
+) -> Result<(u64, Vec<u8>), RpcError> {
+    let _permit = SIMULATE_CALL_SEMAPHORE
+        .acquire()
+        .await
+        .map_err(|_| RpcError::InternalError("simulation semaphore closed".into()))?;
+    tokio::task::spawn_blocking(move || simulate_call_internal(&call_obj, &state))
+        .await
+        .map_err(|e| internal(format!("simulation task failed: {e}")))?
+}
+
 /// `kovanica_estimateGas` and `eth_estimateGas`
 pub async fn handle_estimate_gas(params: Value, state: RpcState) -> Result<Value, RpcError> {
     let args = params_vec(&params);
     let call_obj = args
         .first()
+        .cloned()
         .ok_or_else(|| RpcError::InvalidParams("estimateGas: missing call object".into()))?;
-    let (gas_estimate, _) = simulate_call_internal(call_obj, &state)?;
+    let (gas_estimate, _) = run_simulate_call_blocking(call_obj, state).await?;
     Ok(quantity(gas_estimate))
 }
 
@@ -2108,8 +2141,9 @@ pub async fn handle_call(params: Value, state: RpcState) -> Result<Value, RpcErr
     let args = params_vec(&params);
     let call_obj = args
         .first()
+        .cloned()
         .ok_or_else(|| RpcError::InvalidParams("call: missing call object".into()))?;
-    let (_, output) = simulate_call_internal(call_obj, &state)?;
+    let (_, output) = run_simulate_call_blocking(call_obj, state).await?;
     Ok(json!(format!("0x{}", hex::encode(output))))
 }
 
@@ -3105,7 +3139,7 @@ pub async fn handle_get_work(params: Value, state: RpcState) -> Result<Value, Rp
     )
     .map_err(|e| RpcError::ExecutionError(format!("DAA target derivation failed: {e}")))?;
 
-    let txs = state.mempool.get_next_transactions(128);
+    let txs = state.mempool.peek_next_transactions(128);
     let merkle_root = kovanica_types::StatementBlock::compute_merkle_root(&txs);
 
     let now_ms = std::time::SystemTime::now()

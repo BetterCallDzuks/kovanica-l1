@@ -501,14 +501,18 @@ impl WorkerSession {
     /// Check whether a share was already submitted in this session (duplicate check).
     /// If not duplicate, records it and returns `false`. If duplicate, returns `true`.
     /// Bounds memory to [`MAX_SUBMITTED_SHARES_PER_SESSION`] entries per session via FIFO eviction.
+    ///
+    /// Deduplicates by `(job_id, ntime, nonce)` (ignoring `_extranonce2`, which is
+    /// already folded into the upper 32 bits of `nonce` for 32-bit submissions and
+    /// does not enter the block header preimage for 64-bit submissions).
     pub fn check_and_record_share(
         &self,
         job_id: &str,
-        extranonce2: &str,
+        _extranonce2: &str,
         ntime: u64,
         nonce: u64,
     ) -> bool {
-        let key = (job_id.to_string(), extranonce2.to_string(), ntime, nonce);
+        let key = (job_id.to_string(), String::new(), ntime, nonce);
         let mut guard = self.submitted_shares.lock();
         if guard.contains(&key) {
             true
@@ -941,6 +945,8 @@ mod tests {
         assert!(!session.check_and_record_share("job_1", "00000001", 1_700_000_000, 42));
         // Submitting same share with same ntime must report duplicate
         assert!(session.check_and_record_share("job_1", "00000001", 1_700_000_000, 42));
+        // Varying extranonce2 with identical (job_id, ntime, 64-bit nonce) must also report duplicate
+        assert!(session.check_and_record_share("job_1", "00000002", 1_700_000_000, 42));
         // Rolling ntime with same (job_id, extranonce2, nonce) is not duplicate
         assert!(!session.check_and_record_share("job_1", "00000001", 1_700_000_001, 42));
         // Different nonce is not duplicate

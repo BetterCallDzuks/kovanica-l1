@@ -14025,11 +14025,11 @@ mod b1_epoch_restart_repro {
             vec![],
             kovanica_types::Hash::zero(),
             1_000_000, // very old timestamp
-            0x207fffff,
+            testnet_target,
             0,
             Address([0x11; 32]),
         );
-        let mined_historical = worker.mine_header(historical_header, 10_000).unwrap();
+        let mined_historical = worker.mine_header(historical_header, 50_000).unwrap();
         let block_historical = mined_historical.to_statement_block(vec![]);
         // Deterministic replay with now_ms = None passes without checking wall-clock
         assert!(verify_block_with_clock(

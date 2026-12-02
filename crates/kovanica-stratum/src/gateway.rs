@@ -2234,6 +2234,7 @@ impl StratumGateway {
 
         let mut line = String::new();
         let mut req_seq: u64 = 0;
+        let mut read_err: Option<anyhow::Error> = None;
         loop {
             let read_res = tokio::select! {
                 _ = session.evicted_notified() => {
@@ -2269,12 +2270,26 @@ impl StratumGateway {
                     }
                     break;
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => {
+                    read_err = Some(e.into());
+                    break;
+                }
             };
 
             if bytes_read == 0 {
                 break;
             }
+
+            // Charge request rate limiter BEFORE JSON parsing or blank-line
+            // skip so malformed/empty line floods cannot bypass throttling.
+            if !request_rate_limiter.check() {
+                metrics.request_rate_limit_hits.inc();
+                warn!(%remote_addr, "request rate limit exceeded, closing connection");
+                let resp = StratumResponse::error(Value::Null, 25, "Request rate limit exceeded");
+                let _ = outbound_tx.send(resp.to_wire_line()).await;
+                break;
+            }
+
             let trimmed = line.trim();
             if trimmed.is_empty() {
                 line.clear();
@@ -2304,14 +2319,6 @@ impl StratumGateway {
 
             let req_id = req.id.clone();
 
-            // Check request rate limit
-            if !request_rate_limiter.check() {
-                metrics.request_rate_limit_hits.inc();
-                warn!(%remote_addr, "request rate limit exceeded, closing connection");
-                let resp = StratumResponse::error(req_id, 25, "Request rate limit exceeded");
-                let _ = outbound_tx.send(resp.to_wire_line()).await;
-                break;
-            }
             match req.method.as_str() {
                 // -------------------------------------------------------------
                 // mining.subscribe
@@ -2843,8 +2850,10 @@ impl StratumGateway {
                         }
                     }
 
-                    // Check if solution also meets full network target
-                    if check_network_solution(&pow_hash, candidate_header.target_bits) {
+                    // Check if solution also meets full network target (deduplicated across sessions)
+                    if check_network_solution(&pow_hash, candidate_header.target_bits)
+                        && job_manager.mark_block_submitted(pow_hash)
+                    {
                         session.record_block_found();
                         metrics.blocks_found.inc();
                         candidate_header.pow_hash = Some(pow_hash);
@@ -2991,8 +3000,17 @@ impl StratumGateway {
             subs.remove(&session.session_id);
         }
         drop(outbound_tx);
-        let _ = tokio::time::timeout(Duration::from_millis(50), writer_handle).await;
+        let writer_abort = writer_handle.abort_handle();
+        if tokio::time::timeout(Duration::from_millis(50), writer_handle)
+            .await
+            .is_err()
+        {
+            writer_abort.abort();
+        }
 
+        if let Some(err) = read_err {
+            return Err(err);
+        }
         Ok(())
     }
 

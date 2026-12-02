@@ -294,8 +294,9 @@ pub fn verify_block_with_clock(
             }
         }
 
+        let max_target_bits = kovanica_types::block::max_allowed_target_bits_for_chain(chain_id);
         header
-            .verify_pow_with_clock(now_ms)
+            .verify_pow_with_clock_and_floor(now_ms, max_target_bits)
             .map_err(Rejection::BadPow)?;
         return Ok(());
     }
@@ -993,7 +994,9 @@ mod tests {
         let empty_keys: AuthorityKeys = HashMap::new();
         let chain_id = kovanica_types::signing::chain_id::HYBRID_TESTNET;
 
-        // 1. Build a valid PoW block
+        // 1. Build a valid PoW block at the canonical testnet difficulty floor
+        let testnet_floor =
+            kovanica_types::block::max_allowed_target_bits_for_chain(chain_id).unwrap();
         let mut header = BlockHeader::new_with_payout(
             chain_id,
             1,
@@ -1001,11 +1004,22 @@ mod tests {
             vec![],
             Hash::zero(),
             1_700_000_000_000,
-            0x207fffff, // Easy target
-            123,
+            testnet_floor,
+            0,
             Address([0x99; 32]),
         );
-        header.pow_hash = Some(header.compute_pow_hash());
+        for nonce in 0u64..100_000 {
+            header.nonce = nonce;
+            let h = header.compute_pow_hash();
+            if kovanica_types::block::check_pow_hash_meets_target(&h, testnet_floor) {
+                header.pow_hash = Some(h);
+                break;
+            }
+        }
+        assert!(
+            header.pow_hash.is_some(),
+            "failed to find testnet floor nonce"
+        );
         let valid_block = header.to_statement_block(vec![]);
 
         // Must succeed without any committee keys
@@ -1019,9 +1033,11 @@ mod tests {
             Err(Rejection::MissingPow)
         );
 
-        // 3. Invalid PoW hash is rejected
+        // 3. Invalid PoW hash is rejected (declared hash meets target so InvalidPowHash triggers)
         let mut invalid_header = header.clone();
-        invalid_header.pow_hash = Some(Hash([0xbb; 32]));
+        let mut bad_pow = [0u8; 32];
+        bad_pow[31] = 1;
+        invalid_header.pow_hash = Some(Hash(bad_pow));
         let invalid_block = invalid_header.to_statement_block(vec![]);
         assert!(matches!(
             verify_block(&empty_keys, chain_id, &invalid_block),
@@ -1037,6 +1053,24 @@ mod tests {
             verify_block(&empty_keys, chain_id, &strict_block),
             Err(Rejection::BadPow(HeaderError::TargetNotMet { .. }))
         ));
+
+        // 5. Zero-work / easier-than-ceiling target_bits rejected BEFORE hashing
+        let mut zero_work = header.clone();
+        zero_work.target_bits = 0x2200_0001;
+        zero_work.pow_hash = Some(Hash([0x01; 32]));
+        let zero_work_block = zero_work.to_statement_block(vec![]);
+        let evals_before = kovanica_types::pow::get_pow_hash_evaluations();
+        assert!(matches!(
+            verify_block(&empty_keys, chain_id, &zero_work_block),
+            Err(Rejection::BadPow(HeaderError::InvalidTargetBits(
+                0x2200_0001
+            )))
+        ));
+        assert_eq!(
+            kovanica_types::pow::get_pow_hash_evaluations(),
+            evals_before,
+            "zero-work target_bits must be rejected before KovanicaHash"
+        );
     }
 
     #[test]

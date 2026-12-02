@@ -610,9 +610,20 @@ impl BlockHeader {
 
     /// Verify this header's PoW hash, difficulty target, and future timestamp drift.
     ///
-    /// Performs cheap validation checks (compact target formatting, wall-clock drift)
-    /// BEFORE evaluating the memory-hard (2 MiB) KovanicaHash PoW.
+    /// Performs cheap validation checks (compact target formatting, wall-clock drift,
+    /// declared-hash target satisfaction) BEFORE evaluating the memory-hard (2 MiB)
+    /// KovanicaHash PoW.
     pub fn verify_pow_with_clock(&self, now_ms: Option<u64>) -> Result<(), HeaderError> {
+        self.verify_pow_with_clock_and_floor(now_ms, None)
+    }
+
+    /// Same as [`Self::verify_pow_with_clock`], additionally rejecting any
+    /// `target_bits` easier than `max_target_bits` BEFORE computing `KovanicaHash`.
+    pub fn verify_pow_with_clock_and_floor(
+        &self,
+        now_ms: Option<u64>,
+        max_target_bits: Option<u32>,
+    ) -> Result<(), HeaderError> {
         if chain_id::is_hybrid(self.chain_id) && self.payout.is_none() {
             return Err(HeaderError::MissingPayoutAddress);
         }
@@ -634,17 +645,28 @@ impl BlockHeader {
             }
         }
 
-        // Expensive Check: Compute memory-hard KovanicaHash and compare with declared hash
-        let computed = self.compute_pow_hash();
-        if declared != computed {
-            return Err(HeaderError::InvalidPowHash { computed, declared });
+        // Cheap Check: Reject zero-work / easier-than-ceiling target_bits BEFORE
+        // running the expensive 2 MiB KovanicaHash.
+        if let Some(max_bits) = max_target_bits {
+            let max_target = compact_to_target(max_bits);
+            if target > max_target {
+                return Err(HeaderError::InvalidTargetBits(self.target_bits));
+            }
         }
 
+        // Cheap Check: Declared pow_hash must satisfy target_bits BEFORE running
+        // the expensive memory-hard (2 MiB) KovanicaHash.
         if !check_pow_hash_meets_target(&declared, self.target_bits) {
             return Err(HeaderError::TargetNotMet {
                 hash: declared,
                 target_bits: self.target_bits,
             });
+        }
+
+        // Expensive Check: Compute memory-hard KovanicaHash and compare with declared hash
+        let computed = self.compute_pow_hash();
+        if declared != computed {
+            return Err(HeaderError::InvalidPowHash { computed, declared });
         }
 
         Ok(())
@@ -796,6 +818,22 @@ pub fn check_pow_hash_meets_target(hash: &Hash, target_bits: u32) -> bool {
         return false;
     }
     hash.0 <= target
+}
+
+/// Canonical easiest (maximum) compact difficulty target allowed at the gossip
+/// edge for hybrid PoW networks (`chain_id::MAINNET` and `chain_id::HYBRID_TESTNET`).
+///
+/// Rejects zero-work targets (e.g. `0x22000001`) before expensive `KovanicaHash`
+/// evaluation or mesh forwarding. Returns `None` for non-hybrid chains.
+#[must_use]
+pub fn max_allowed_target_bits_for_chain(chain_id: u64) -> Option<u32> {
+    if chain_id == chain_id::MAINNET {
+        Some(kovanica_params::MAX_TARGET_BITS)
+    } else if chain_id == chain_id::HYBRID_TESTNET {
+        Some(kovanica_params::DAA_MAX_TARGET_BITS_TESTNET)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -1237,8 +1275,9 @@ mod pow_header_tests {
         let pow_hash = header.compute_pow_hash();
         assert_eq!(pow_hash, crate::pow::kovanica_hash(&header.preimage()));
 
-        // Invalid declared pow_hash fails
-        header.pow_hash = Some(Hash([0xaa; 32]));
+        // Invalid declared pow_hash fails (use a hash that satisfies target_bits
+        // so the test specifically exercises the InvalidPowHash check).
+        header.pow_hash = Some(Hash([0x00; 32]));
         assert!(matches!(
             header.verify_pow(),
             Err(HeaderError::InvalidPowHash { .. })
