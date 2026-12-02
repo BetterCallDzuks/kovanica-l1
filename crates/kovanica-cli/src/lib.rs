@@ -30,12 +30,18 @@ pub mod wallet;
 
 #[cfg(test)]
 mod version {
-    /// `1.0.0` is reserved for testnet launch. The console stays pre-1.0.
+    /// The CLI reports the workspace version. Mainnet activation is tracked by
+    /// the `v1.0.0-mainnet` tag, not by the crate version, so the crate no
+    /// longer has to stay pre-1.0.
     #[test]
-    fn package_version_stays_before_testnet_launch() {
+    fn package_version_is_release_semver() {
         let version = env!("CARGO_PKG_VERSION");
-        assert!(version.starts_with("0."), "{version}");
-        assert_ne!(version, "1.0.0");
+        let parts: Vec<&str> = version.split('.').collect();
+        assert_eq!(parts.len(), 3, "{version}");
+        assert!(
+            parts.iter().all(|part| part.parse::<u64>().is_ok()),
+            "{version}"
+        );
     }
 }
 
