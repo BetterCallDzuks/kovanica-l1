@@ -88,6 +88,53 @@ impl RwaState {
     }
 }
 
+const BALANCE_KEY_PREFIX: &[u8] = b"kvnc/v1/rwa/bal/";
+const FROZEN_KEY_PREFIX: &[u8] = b"kvnc/v1/rwa/frz/";
+
+fn balance_key(addr: &Address) -> Vec<u8> {
+    let mut k = Vec::with_capacity(BALANCE_KEY_PREFIX.len() + 32);
+    k.extend_from_slice(BALANCE_KEY_PREFIX);
+    k.extend_from_slice(addr);
+    k
+}
+
+fn frozen_key(addr: &Address) -> Vec<u8> {
+    let mut k = Vec::with_capacity(FROZEN_KEY_PREFIX.len() + 32);
+    k.extend_from_slice(FROZEN_KEY_PREFIX);
+    k.extend_from_slice(addr);
+    k
+}
+
+fn read_balance(host: &impl Host, state: &RwaState, addr: &Address) -> ContractResult<Amount> {
+    let key = balance_key(addr);
+    if let Some(bytes) = host.storage_get(&key) {
+        let arr: [u8; 16] = bytes
+            .as_slice()
+            .try_into()
+            .map_err(|_| ContractError::Custom(2))?;
+        return Ok(Amount::from_le_bytes(arr));
+    }
+    Ok(state.balances.get(addr).copied().unwrap_or(0))
+}
+
+fn write_balance(host: &mut impl Host, addr: &Address, amount: Amount) {
+    let key = balance_key(addr);
+    host.storage_set(&key, &amount.to_le_bytes());
+}
+
+fn read_frozen(host: &impl Host, state: &RwaState, addr: &Address) -> bool {
+    let key = frozen_key(addr);
+    if let Some(bytes) = host.storage_get(&key) {
+        return bytes.first().copied().unwrap_or(0) != 0;
+    }
+    state.frozen.get(addr).copied().unwrap_or(false)
+}
+
+fn write_frozen(host: &mut impl Host, addr: &Address, frozen: bool) {
+    let key = frozen_key(addr);
+    host.storage_set(&key, &[u8::from(frozen)]);
+}
+
 pub struct Rwa;
 
 impl Rwa {
@@ -135,9 +182,8 @@ impl Rwa {
 
         let issuer = host.caller();
         let asset_id = derive_asset_id(&issuer, &asset_class, &unique_id, version);
-        let mut balances = BTreeMap::new();
         if initial_supply > 0 {
-            balances.insert(issuer, initial_supply);
+            write_balance(host, &issuer, initial_supply);
         }
 
         let state = RwaState {
@@ -157,7 +203,7 @@ impl Rwa {
             max_supply,
             total_supply: initial_supply,
             paused: false,
-            balances,
+            balances: BTreeMap::new(),
             frozen: BTreeMap::new(),
         };
         state.store(host)?;
@@ -174,7 +220,10 @@ impl Rwa {
         if host.caller() != state.issuer {
             return Err(ContractError::Unauthorized);
         }
-        if state.paused || state.frozen.get(&to).copied().unwrap_or(false) {
+        if state.paused {
+            return Err(ContractError::Paused);
+        }
+        if read_frozen(host, &state, &to) {
             return Err(ContractError::Unauthorized);
         }
         let new_total = state
@@ -184,9 +233,10 @@ impl Rwa {
         if state.max_supply > 0 && new_total > state.max_supply {
             return Err(ContractError::Overflow);
         }
-        let prev = state.balances.get(&to).copied().unwrap_or(0);
+        let prev = read_balance(host, &state, &to)?;
         let next = prev.checked_add(amount).ok_or(ContractError::Overflow)?;
-        state.balances.insert(to, next);
+        state.balances.remove(&to);
+        write_balance(host, &to, next);
         state.total_supply = new_total;
         state.store(host)?;
         host.emit_event(RWA_MINT, &state.asset_id);
@@ -200,26 +250,26 @@ impl Rwa {
         }
         let mut state = RwaState::load(host)?;
         let caller = host.caller();
-        if state.paused
-            || state.frozen.get(&caller).copied().unwrap_or(false)
-            || state.frozen.get(&to).copied().unwrap_or(false)
-        {
+        if state.paused {
+            return Err(ContractError::Paused);
+        }
+        if read_frozen(host, &state, &caller) || read_frozen(host, &state, &to) {
             return Err(ContractError::Unauthorized);
         }
-        let from_bal = state.balances.get(&caller).copied().unwrap_or(0);
+        let from_bal = read_balance(host, &state, &caller)?;
         if from_bal < amount {
             return Err(ContractError::InsufficientBalance);
         }
         let remaining = from_bal - amount;
-        if remaining == 0 {
-            state.balances.remove(&caller);
-        } else {
-            state.balances.insert(caller, remaining);
-        }
-        let to_bal = state.balances.get(&to).copied().unwrap_or(0);
+        state.balances.remove(&caller);
+        write_balance(host, &caller, remaining);
+        let to_bal = read_balance(host, &state, &to)?;
         let next_to = to_bal.checked_add(amount).ok_or(ContractError::Overflow)?;
-        state.balances.insert(to, next_to);
-        state.store(host)?;
+        state.balances.remove(&to);
+        write_balance(host, &to, next_to);
+        if !state.balances.is_empty() {
+            state.store(host)?;
+        }
         host.emit_event(RWA_TRANSFER, &state.asset_id);
         Ok(())
     }
@@ -231,20 +281,23 @@ impl Rwa {
         }
         let mut state = RwaState::load(host)?;
         let caller = host.caller();
-        if state.paused || state.frozen.get(&caller).copied().unwrap_or(false) {
+        if state.paused {
+            return Err(ContractError::Paused);
+        }
+        if read_frozen(host, &state, &caller) {
             return Err(ContractError::Unauthorized);
         }
-        let bal = state.balances.get(&caller).copied().unwrap_or(0);
+        let bal = read_balance(host, &state, &caller)?;
         if bal < amount {
             return Err(ContractError::InsufficientBalance);
         }
         let remaining = bal - amount;
-        if remaining == 0 {
-            state.balances.remove(&caller);
-        } else {
-            state.balances.insert(caller, remaining);
-        }
-        state.total_supply = state.total_supply.saturating_sub(amount);
+        state.balances.remove(&caller);
+        write_balance(host, &caller, remaining);
+        state.total_supply = state
+            .total_supply
+            .checked_sub(amount)
+            .ok_or(ContractError::InsufficientBalance)?;
         state.store(host)?;
         host.emit_event(RWA_BURN, &state.asset_id);
         Ok(())
@@ -256,13 +309,23 @@ impl Rwa {
         if host.caller() != state.issuer {
             return Err(ContractError::Unauthorized);
         }
-        if frozen {
-            state.frozen.insert(account, true);
-        } else {
-            state.frozen.remove(&account);
+        state.frozen.remove(&account);
+        write_frozen(host, &account, frozen);
+        if !state.frozen.is_empty() {
+            state.store(host)?;
         }
-        state.store(host)?;
         host.emit_event(RWA_FROZEN, &account);
+        Ok(())
+    }
+
+    /// Pause or unpause all mint/transfer/burn operations. Issuer-only.
+    pub fn set_paused(host: &mut impl Host, paused: bool) -> ContractResult<()> {
+        let mut state = RwaState::load(host)?;
+        if host.caller() != state.issuer {
+            return Err(ContractError::Unauthorized);
+        }
+        state.paused = paused;
+        state.store(host)?;
         Ok(())
     }
 
@@ -295,12 +358,12 @@ impl Rwa {
 
     pub fn balance_of(host: &impl Host, account: Address) -> ContractResult<Amount> {
         let state = RwaState::load(host)?;
-        Ok(state.balances.get(&account).copied().unwrap_or(0))
+        read_balance(host, &state, &account)
     }
 
     pub fn is_frozen(host: &impl Host, account: Address) -> ContractResult<bool> {
         let state = RwaState::load(host)?;
-        Ok(state.frozen.get(&account).copied().unwrap_or(false))
+        Ok(read_frozen(host, &state, &account))
     }
 
     pub fn state_slot() -> [u8; 32] {

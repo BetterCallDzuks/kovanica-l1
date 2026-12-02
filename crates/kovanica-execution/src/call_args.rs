@@ -241,9 +241,9 @@ pub fn encode_escrow_create(
     enc(&(parties.to_vec(), threshold, amount, deadline))
 }
 
-/// `escrow_approve(id)`.
-pub fn encode_escrow_approve(id: [u8; 32]) -> Result<Vec<u8>, EncodeError> {
-    enc(&id)
+/// `escrow_approve(id, to)` — binds caller's approval to payout recipient `to`.
+pub fn encode_escrow_approve(id: [u8; 32], to: [u8; 32]) -> Result<Vec<u8>, EncodeError> {
+    enc(&(id, to))
 }
 
 /// `escrow_release(id, to)`.
@@ -542,8 +542,11 @@ mod tests {
             bincode::deserialize(&escrow_create).unwrap();
         assert_eq!(decoded, (vec![other, id], 2, 500, 1_000));
         assert_eq!(
-            bincode::deserialize::<[u8; 32]>(&encode_escrow_approve(id).unwrap()).unwrap(),
-            id
+            bincode::deserialize::<([u8; 32], [u8; 32])>(
+                &encode_escrow_approve(id, other).unwrap()
+            )
+            .unwrap(),
+            (id, other)
         );
         assert_eq!(
             bincode::deserialize::<([u8; 32], [u8; 32])>(
@@ -941,8 +944,8 @@ mod tests {
         .expect("escrow_create");
         let id: [u8; 32] = bincode::deserialize(&out).expect("escrow id");
 
-        // 2. Approve by party 1 and party 2
-        let approve = encode_escrow_approve(id).unwrap();
+        // 2. Approve by party 1 and party 2 (bound to recipient)
+        let approve = encode_escrow_approve(id, recipient.0).unwrap();
         execute_contract_call(
             "escrow_approve",
             contract,
