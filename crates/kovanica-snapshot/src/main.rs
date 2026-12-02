@@ -71,8 +71,8 @@ fn main() -> Result<()> {
             kovanica_storage::state_store::StateStore::verify_snapshot_integrity(&data)
                 .context("verify snapshot integrity")?;
             println!(
-                "verified height={} state_root={:?}",
-                data.height, data.state_root
+                "verified version={} height={} state_root={:?}",
+                data.version, data.height, data.state_root
             );
         }
         Cmd::Import {
