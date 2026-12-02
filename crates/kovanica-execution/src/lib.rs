@@ -256,13 +256,18 @@ impl ExecutionContext {
     /// `KVNC/tx/v1` domain tag) against `ctx.chain_id`. `ctx` must come from
     /// the node's own configuration, never from a network message.
     pub fn with_signing_context(ctx: SigningContext) -> Self {
+        let emission_policy = if chain_id::is_hybrid(ctx.chain_id) {
+            Some(EmissionPolicy::NoStake82M)
+        } else {
+            None
+        };
         Self {
             staking: StakingState::new(),
             light_reward_bps: kovanica_staking::LIGHT_REWARD_BPS,
             contract_runner: ContractRunner::new(),
             log_publisher: None,
             signing_ctx: ctx,
-            emission_policy: None,
+            emission_policy,
             mining_reward_state: kovanica_types::emission::MiningRewardState::default(),
         }
     }
@@ -391,7 +396,11 @@ impl ExecutionContext {
                     .state()
                     .load_emission_policy(&check)?
                     .or(self.emission_policy)
-                    .unwrap_or(EmissionPolicy::Legacy81M);
+                    .unwrap_or(if chain_id::is_hybrid(self.signing_ctx.chain_id) {
+                        EmissionPolicy::NoStake82M
+                    } else {
+                        EmissionPolicy::Legacy81M
+                    });
                 kovanica_consensus::metrics::record_replay_rounds(1);
                 return Ok(ExecutionResult {
                     reward: None,
@@ -467,172 +476,162 @@ impl ExecutionContext {
             block_debited_fees.push(block_fee);
         }
 
-        // Load the emission policy: first from storage, else from self.emission_policy, else default Legacy81M.
-        let emission_policy = storage
-            .state()
-            .load_emission_policy_write(&txn)?
-            .or(self.emission_policy)
-            .unwrap_or(EmissionPolicy::Legacy81M);
+        // Load the emission policy: first from storage, else from self.emission_policy.
+        // Hybrid chains (Mainnet=1, Testnet=2) fail closed unless EmissionPolicy::NoStake82M
+        // is active, preventing any uncapped reward path. Legacy/dev chains default to Legacy81M.
+        let emission_policy = if chain_id::is_hybrid(self.signing_ctx.chain_id) {
+            match storage
+                .state()
+                .load_emission_policy_write(&txn)?
+                .or(self.emission_policy)
+            {
+                Some(EmissionPolicy::NoStake82M) => EmissionPolicy::NoStake82M,
+                Some(other) => {
+                    return Err(ExecutionError::Validation(format!(
+                        "hybrid chain {} requires EmissionPolicy::NoStake82M, got {}",
+                        self.signing_ctx.chain_id,
+                        other.as_str()
+                    )));
+                }
+                None => {
+                    return Err(ExecutionError::Validation(format!(
+                        "hybrid chain {} missing required EmissionPolicy::NoStake82M",
+                        self.signing_ctx.chain_id
+                    )));
+                }
+            }
+        } else {
+            storage
+                .state()
+                .load_emission_policy_write(&txn)?
+                .or(self.emission_policy)
+                .unwrap_or(EmissionPolicy::Legacy81M)
+        };
 
         // 3. Pay the mining reward to the blocks/leader of this sub-DAG.
         // Under Hybrid PoW + GHOSTDAG (ADR 0003), mining rewards are minted directly
-        // to the miner/author of each confirmed block without stake commission.
+        // to the miner/author of each confirmed block without stake commission,
+        // strictly under the capped 82M NoStake82M schedule.
         let (reward, mut candidate_staking, candidate_mining_state, escrow_part) =
             if chain_id::is_hybrid(self.signing_ctx.chain_id) {
-                if emission_policy == EmissionPolicy::NoStake82M {
-                    let mut candidate_staking = snapshot_staking(&self.staking);
-                    let mut mining_state = storage
-                        .state()
-                        .load_mining_reward_state_write(&txn)?
-                        .unwrap_or(self.mining_reward_state);
-                    let mut fee_state = storage
-                        .state()
-                        .load_fee_accounting_state_write(&txn)?
-                        .unwrap_or_default();
+                let mut candidate_staking = snapshot_staking(&self.staking);
+                let mut mining_state = storage
+                    .state()
+                    .load_mining_reward_state_write(&txn)?
+                    .unwrap_or(self.mining_reward_state);
+                let mut fee_state = storage
+                    .state()
+                    .load_fee_accounting_state_write(&txn)?
+                    .unwrap_or_default();
 
-                    let mut total_minted = 0u64;
-                    let mut miner_recipient = Address::default();
+                let mut total_minted = 0u64;
+                let mut miner_recipient = Address::default();
 
-                    // Collect unique eligible blocks in canonical consensus order paired with debited fees:
-                    // blocks in subdag.blocks, followed by subdag.leader if not already in subdag.blocks.
-                    let mut eligible_blocks: Vec<(&kovanica_types::block::StatementBlock, u64)> =
-                        Vec::new();
-                    for (i, block) in subdag.blocks.iter().enumerate() {
-                        eligible_blocks.push((block, block_debited_fees[i]));
-                    }
-                    if !subdag
-                        .blocks
-                        .iter()
-                        .any(|b| b.digest == subdag.leader.digest)
-                    {
-                        eligible_blocks.push((&subdag.leader, 0u64));
-                    }
-
-                    for (block, fee_total) in eligible_blocks {
-                        let miner_opt = resolve_miner_payout_for_block(block, &candidate_staking);
-                        let miner = match miner_opt {
-                            Some(addr) => addr,
-                            None => {
-                                // Under hybrid PoW without staking, blocks without an explicit payout
-                                // address receive no reward. No synthetic 2-byte address path.
-                                // If the block has debited fees, burn 100%.
-                                if fee_total > 0 {
-                                    fee_state.cumulative_fees_burned =
-                                        fee_state.cumulative_fees_burned.saturating_add(fee_total);
-                                }
-                                continue;
-                            }
-                        };
-                        let (payout, term_done) =
-                            kovanica_staking::calculate_block_reward_no_stake_82m(
-                                mining_state.rewarded_block_count,
-                                mining_state.cumulative_mining_issued,
-                                mining_state.terminal_payout_done,
-                            );
-                        if !mining_state.terminal_payout_done && term_done {
-                            mining_state.terminal_payout_done = true;
-                            mining_state.terminal_payout_block_index =
-                                Some(mining_state.rewarded_block_count);
-                        }
-                        if payout > 0 {
-                            storage.state().add_balance(&txn, &miner, payout)?;
-                            mining_state.cumulative_mining_issued =
-                                mining_state.cumulative_mining_issued.saturating_add(payout);
-                            total_minted = total_minted.saturating_add(payout);
-                        }
-                        // PRO-53 fee split: 1/4 to block miner, 3/4 burned (remainder burned)
-                        let miner_fee_share = fee_total / 4;
-                        let burn_fee_share = fee_total.saturating_sub(miner_fee_share);
-                        if miner_fee_share > 0 {
-                            storage.state().add_balance(&txn, &miner, miner_fee_share)?;
-                            fee_state.cumulative_fees_to_miners = fee_state
-                                .cumulative_fees_to_miners
-                                .saturating_add(miner_fee_share);
-                        }
-                        if burn_fee_share > 0 {
-                            fee_state.cumulative_fees_burned = fee_state
-                                .cumulative_fees_burned
-                                .saturating_add(burn_fee_share);
-                        }
-                        mining_state.rewarded_block_count =
-                            mining_state.rewarded_block_count.saturating_add(1);
-                        miner_recipient = miner;
-                    }
-
-                    // Persist mining reward state atomically with this sub-DAG execution
-                    storage
-                        .state()
-                        .save_mining_reward_state(&txn, &mining_state)?;
-                    storage
-                        .state()
-                        .save_fee_accounting_state(&txn, &fee_state)?;
-
-                    // Update live EIP-1559 dynamic base_fee_per_byte based on sub-DAG payload bytes.
-                    let subdag_bytes: usize = subdag
-                        .blocks
-                        .iter()
-                        .flat_map(|b| b.transactions.iter())
-                        .map(|t| bincode::serialized_size(t).unwrap_or(0) as usize)
-                        .sum();
-                    let prev_base_fee = storage.state().load_base_fee_per_byte_write(&txn)?;
-                    let next_base_fee =
-                        kovanica_fee::next_base_fee_per_byte(prev_base_fee, subdag_bytes);
-                    storage
-                        .state()
-                        .save_base_fee_per_byte(&txn, next_base_fee)?;
-
-                    candidate_staking.committed_leader_height =
-                        candidate_staking.committed_leader_height.saturating_add(1);
-                    candidate_staking.total_mining_issued = mining_state.cumulative_mining_issued;
-
-                    let reward_res = kovanica_staking::RewardOutcome {
-                        leader_author: subdag.leader_author,
-                        recipient: miner_recipient,
-                        amount: total_minted,
-                        height: candidate_staking.committed_leader_height,
-                    };
-                    (reward_res, candidate_staking, Some(mining_state), 0u64)
-                } else {
-                    let mut candidate_staking = snapshot_staking(&self.staking);
-                    let mut total_minted = 0u64;
-                    let mut miner_recipient = Address::default();
-                    for block in &subdag.blocks {
-                        if let Some(miner) =
-                            resolve_miner_payout_for_block(block, &candidate_staking)
-                        {
-                            let reward_amount = kovanica_params::INITIAL_BLOCK_REWARD;
-                            storage.state().add_balance(&txn, &miner, reward_amount)?;
-                            total_minted = total_minted.saturating_add(reward_amount);
-                            miner_recipient = miner;
-                        }
-                    }
-                    if !subdag
-                        .blocks
-                        .iter()
-                        .any(|b| b.digest == subdag.leader.digest)
-                    {
-                        if let Some(miner) =
-                            resolve_miner_payout_for_block(&subdag.leader, &candidate_staking)
-                        {
-                            let reward_amount = kovanica_params::INITIAL_BLOCK_REWARD;
-                            storage.state().add_balance(&txn, &miner, reward_amount)?;
-                            total_minted = total_minted.saturating_add(reward_amount);
-                            miner_recipient = miner;
-                        }
-                    }
-                    candidate_staking.committed_leader_height =
-                        candidate_staking.committed_leader_height.saturating_add(1);
-                    candidate_staking.total_mining_issued = candidate_staking
-                        .total_mining_issued
-                        .saturating_add(total_minted);
-                    let reward_res = kovanica_staking::RewardOutcome {
-                        leader_author: subdag.leader_author,
-                        recipient: miner_recipient,
-                        amount: total_minted,
-                        height: candidate_staking.committed_leader_height,
-                    };
-                    (reward_res, candidate_staking, None, 0u64)
+                // Collect unique eligible blocks in canonical consensus order paired with debited fees:
+                // blocks in subdag.blocks, followed by subdag.leader if not already in subdag.blocks.
+                let mut eligible_blocks: Vec<(&kovanica_types::block::StatementBlock, u64)> =
+                    Vec::new();
+                for (i, block) in subdag.blocks.iter().enumerate() {
+                    eligible_blocks.push((block, block_debited_fees[i]));
                 }
+                if !subdag
+                    .blocks
+                    .iter()
+                    .any(|b| b.digest == subdag.leader.digest)
+                {
+                    eligible_blocks.push((&subdag.leader, 0u64));
+                }
+
+                for (block, fee_total) in eligible_blocks {
+                    let miner_opt = resolve_miner_payout_for_block(block, &candidate_staking);
+                    let miner = match miner_opt {
+                        Some(addr) => addr,
+                        None => {
+                            // Under hybrid PoW without staking, blocks without an explicit payout
+                            // address receive no reward. No synthetic 2-byte address path.
+                            // If the block has debited fees, burn 100%.
+                            if fee_total > 0 {
+                                fee_state.cumulative_fees_burned =
+                                    fee_state.cumulative_fees_burned.saturating_add(fee_total);
+                            }
+                            continue;
+                        }
+                    };
+                    let (payout, term_done) = kovanica_staking::calculate_block_reward_no_stake_82m(
+                        mining_state.rewarded_block_count,
+                        mining_state.cumulative_mining_issued,
+                        mining_state.terminal_payout_done,
+                    );
+                    if !mining_state.terminal_payout_done && term_done {
+                        mining_state.terminal_payout_done = true;
+                        mining_state.terminal_payout_block_index =
+                            Some(mining_state.rewarded_block_count);
+                    }
+                    if payout > 0 {
+                        storage.state().add_balance(&txn, &miner, payout)?;
+                        mining_state.cumulative_mining_issued =
+                            mining_state.cumulative_mining_issued.saturating_add(payout);
+                        total_minted = total_minted.saturating_add(payout);
+                    }
+                    // PRO-53 fee split: 1/4 to block miner, 3/4 burned (remainder burned)
+                    let miner_fee_share = fee_total / 4;
+                    let burn_fee_share = fee_total.saturating_sub(miner_fee_share);
+                    if miner_fee_share > 0 {
+                        storage.state().add_balance(&txn, &miner, miner_fee_share)?;
+                        fee_state.cumulative_fees_to_miners = fee_state
+                            .cumulative_fees_to_miners
+                            .saturating_add(miner_fee_share);
+                    }
+                    if burn_fee_share > 0 {
+                        fee_state.cumulative_fees_burned = fee_state
+                            .cumulative_fees_burned
+                            .saturating_add(burn_fee_share);
+                    }
+                    mining_state.rewarded_block_count =
+                        mining_state.rewarded_block_count.saturating_add(1);
+                    miner_recipient = miner;
+                }
+
+                // Persist mining reward state atomically with this sub-DAG execution
+                storage
+                    .state()
+                    .save_mining_reward_state(&txn, &mining_state)?;
+                storage
+                    .state()
+                    .save_fee_accounting_state(&txn, &fee_state)?;
+
+                // Update live EIP-1559 dynamic base_fee_per_byte based on sub-DAG payload bytes.
+                let subdag_bytes: usize = subdag
+                    .blocks
+                    .iter()
+                    .flat_map(|b| b.transactions.iter())
+                    .map(|t| bincode::serialized_size(t).unwrap_or(0) as usize)
+                    .sum();
+                let prev_base_fee = storage.state().load_base_fee_per_byte_write(&txn)?;
+                let next_base_fee =
+                    kovanica_fee::next_base_fee_per_byte(prev_base_fee, subdag_bytes);
+                storage
+                    .state()
+                    .save_base_fee_per_byte(&txn, next_base_fee)?;
+
+                candidate_staking.committed_leader_height =
+                    candidate_staking.committed_leader_height.saturating_add(1);
+                candidate_staking.total_mining_issued = mining_state.cumulative_mining_issued;
+                // Advance treasury vesting at the 4 s hybrid cadence (7,884,000 blocks/year).
+                if let Some(ref mut treasury) = candidate_staking.treasury {
+                    treasury.advance_with_blocks_per_year(
+                        candidate_staking.committed_leader_height,
+                        kovanica_params::HYBRID_BLOCKS_PER_YEAR,
+                    );
+                }
+
+                let reward_res = kovanica_staking::RewardOutcome {
+                    leader_author: subdag.leader_author,
+                    recipient: miner_recipient,
+                    amount: total_minted,
+                    height: candidate_staking.committed_leader_height,
+                };
+                (reward_res, candidate_staking, Some(mining_state), 0u64)
             } else {
                 let mut candidate_staking = snapshot_staking(&self.staking);
                 let leader = leader_identity
@@ -5917,6 +5916,7 @@ mod tests {
         let storage2 = Storage::new(dir2.path().join("t.redb")).expect("storage");
         let mut ctx2 = setup_funded_sender(&storage2, &sender, 1_000 * K);
         ctx2.signing_ctx = testnet;
+        ctx2.emission_policy = Some(EmissionPolicy::NoStake82M);
         let tx = signed_tx_for(
             &key,
             TransactionKind::Transfer {
@@ -7164,6 +7164,102 @@ mod tests {
         );
     }
 
+    #[test]
+    fn hybrid_commit_advances_treasury_vesting_at_4s_cadence() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(temp_dir.path().join("chain2_treasury.redb")).unwrap();
+        let mut ctx =
+            ExecutionContext::with_signing_context(SigningContext::new(chain_id::HYBRID_TESTNET));
+        let treasury_addr = Address([0xAAu8; 32]);
+        ctx.init_treasury(treasury_addr);
+
+        // Crossing legacy 12 s year height (2,628,000) must NOT vest yet on 4 s hybrid cadence.
+        ctx.staking.committed_leader_height = kovanica_params::BLOCKS_PER_YEAR - 1;
+        let block1 = sample_block_at(1, 1);
+        let subdag1 = CommittedSubDag {
+            leader: block1.clone(),
+            blocks: vec![block1],
+            leader_round: 1,
+            leader_author: 1,
+            non_blue: vec![],
+        };
+        ctx.execute_committed_subdag(&subdag1, &storage).unwrap();
+        assert_eq!(
+            ctx.staking.committed_leader_height,
+            kovanica_params::BLOCKS_PER_YEAR
+        );
+        assert_eq!(ctx.staking.treasury.as_ref().unwrap().vested, 0);
+
+        // Crossing 1 full hybrid year (7,884,000) vests exactly 1,000,000 KVNC.
+        ctx.staking.committed_leader_height = kovanica_params::HYBRID_BLOCKS_PER_YEAR - 1;
+        let block2 = sample_block_at(1, 2);
+        let subdag2 = CommittedSubDag {
+            leader: block2.clone(),
+            blocks: vec![block2],
+            leader_round: 2,
+            leader_author: 1,
+            non_blue: vec![],
+        };
+        ctx.execute_committed_subdag(&subdag2, &storage).unwrap();
+        assert_eq!(
+            ctx.staking.committed_leader_height,
+            kovanica_params::HYBRID_BLOCKS_PER_YEAR
+        );
+        assert_eq!(
+            ctx.staking.treasury.as_ref().unwrap().vested,
+            kovanica_params::TREASURY_ANNUAL
+        );
+    }
+
+    #[test]
+    fn hybrid_chain_fails_closed_on_legacy_or_missing_emission_policy() {
+        use kovanica_types::emission::EmissionPolicy;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(temp_dir.path().join("chain2_fail_closed.redb")).unwrap();
+
+        // Case 1: Explicitly cleared emission_policy with empty storage fails closed.
+        let mut ctx =
+            ExecutionContext::with_signing_context(SigningContext::new(chain_id::HYBRID_TESTNET));
+        ctx.emission_policy = None;
+        let block1 = sample_block_at(1, 1);
+        let subdag1 = CommittedSubDag {
+            leader: block1.clone(),
+            blocks: vec![block1],
+            leader_round: 1,
+            leader_author: 1,
+            non_blue: vec![],
+        };
+        let err = ctx
+            .execute_committed_subdag(&subdag1, &storage)
+            .expect_err("missing policy on hybrid chain must fail closed");
+        assert!(matches!(err, ExecutionError::Validation(_)), "got {err:?}");
+
+        // Case 2: Persisted Legacy81M on a hybrid chain fails closed even if ctx defaults to NoStake82M.
+        {
+            let txn = storage.begin_write().unwrap();
+            storage
+                .state()
+                .save_emission_policy(&txn, &EmissionPolicy::Legacy81M)
+                .unwrap();
+            txn.commit().unwrap();
+        }
+        let mut ctx2 =
+            ExecutionContext::with_signing_context(SigningContext::new(chain_id::HYBRID_TESTNET));
+        let err2 = ctx2
+            .execute_committed_subdag(&subdag1, &storage)
+            .expect_err("Legacy81M on hybrid chain must fail closed");
+        assert!(
+            matches!(err2, ExecutionError::Validation(_)),
+            "got {err2:?}"
+        );
+
+        // No reward minted into storage in either rejected case.
+        let miner = resolve_miner_address(1, &ctx2.staking);
+        let read = storage.begin_read().unwrap();
+        assert!(storage.state().get_account(&read, &miner).is_err());
+    }
+
     // ---- bucket D: staking is fail-closed on hybrid chains --------------
 
     /// The five staking kinds, with a label for assertion messages.
@@ -7214,6 +7310,9 @@ mod tests {
     ) -> ExecutionContext {
         let mut ctx = setup_funded_sender(storage, &address_of(key), balance);
         ctx.signing_ctx = SigningContext::new(chain);
+        if chain_id::is_hybrid(chain) {
+            ctx.emission_policy = Some(EmissionPolicy::NoStake82M);
+        }
         ctx
     }
 
