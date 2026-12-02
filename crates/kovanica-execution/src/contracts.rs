@@ -468,6 +468,16 @@ impl<'a> ContractHost<'a> {
     /// 3. Flush storage writes and touched accounts into ONE write
     ///    transaction; commit.
     pub fn commit(self) -> Result<Vec<ContractEvent>, ExecutionError> {
+        self.commit_with_journal().map(|(events, _)| events)
+    }
+
+    /// Commit the overlay and, in single-writer `Reads::Txn` mode, return the
+    /// [`WriteJournal`] capturing all pre-images (primary storage, child CPI
+    /// storage, and all touched accounts) so an enclosing atomic `Batch` can
+    /// roll back earlier calls if a subsequent action fails.
+    pub(crate) fn commit_with_journal(
+        self,
+    ) -> Result<(Vec<ContractEvent>, Option<WriteJournal>), ExecutionError> {
         if let Some(message) = self.read_error.borrow().clone() {
             return Err(ExecutionError::Other(format!(
                 "contract call discarded, nothing committed: {message}"
@@ -486,9 +496,15 @@ impl<'a> ContractHost<'a> {
         match reads {
             Reads::Txn(txn) => {
                 // Single-writer mode: apply into the caller's transaction.
-                // All-or-nothing: pre-images are captured first and restored
-                // if any write fails, so `txn` never holds a partial call.
-                let journal = WriteJournal::capture(txn, &contract, &storage_writes, &accounts)?;
+                // All-or-nothing: pre-images are captured first (including CPI
+                // child storage writes) and restored if any write fails.
+                let journal = WriteJournal::capture(
+                    txn,
+                    &contract,
+                    &storage_writes,
+                    &child_storage_writes,
+                    &accounts,
+                )?;
                 if let Err(err) = apply_overlay(
                     storage,
                     txn,
@@ -500,7 +516,7 @@ impl<'a> ContractHost<'a> {
                     journal.restore(txn)?;
                     return Err(err);
                 }
-                Ok(events)
+                Ok((events, Some(journal)))
             }
             Reads::Snapshot(snapshot) => {
                 drop(snapshot);
@@ -514,7 +530,7 @@ impl<'a> ContractHost<'a> {
                     accounts,
                 )?;
                 txn.commit().map_err(StorageError::Commit)?;
-                Ok(events)
+                Ok((events, None))
             }
         }
     }
@@ -596,8 +612,12 @@ fn apply_overlay(
 /// `CONTRACT_STORAGE` key: (contract address, namespaced key).
 type StorageRowKey = ([u8; 32], [u8; 32]);
 
+/// Return tuple for [`ContractRunner::execute_wasm_call_with_gas_and_journal`].
+pub(crate) type WasmCallJournalResult =
+    Result<(Vec<u8>, Vec<ContractEvent>, Option<WriteJournal>), ExecutionError>;
+
 /// Pre-images of every row a call overlay is about to write.
-struct WriteJournal {
+pub(crate) struct WriteJournal {
     storage_rows: Vec<(StorageRowKey, Option<Vec<u8>>)>,
     account_rows: Vec<([u8; 32], Option<Vec<u8>>)>,
 }
@@ -607,14 +627,24 @@ impl WriteJournal {
         txn: &WriteTransaction,
         contract: &Address,
         storage_writes: &BTreeMap<Vec<u8>, Vec<u8>>,
+        child_storage_writes: &BTreeMap<([u8; 32], Vec<u8>), Vec<u8>>,
         accounts: &BTreeMap<[u8; 32], Account>,
     ) -> Result<Self, ExecutionError> {
         let table = txn.open_table(tables::CONTRACT_STORAGE)?;
-        let mut storage_rows = Vec::with_capacity(storage_writes.len());
+        let mut storage_pre: BTreeMap<StorageRowKey, Option<Vec<u8>>> = BTreeMap::new();
         for raw_key in storage_writes.keys() {
             let k = (contract.0, ContractHost::namespace(raw_key));
-            storage_rows.push((k, get_row(&table, k)?));
+            if let std::collections::btree_map::Entry::Vacant(entry) = storage_pre.entry(k) {
+                entry.insert(get_row(&table, k)?);
+            }
         }
+        for (child_contract, raw_key) in child_storage_writes.keys() {
+            let k = (*child_contract, ContractHost::namespace(raw_key));
+            if let std::collections::btree_map::Entry::Vacant(entry) = storage_pre.entry(k) {
+                entry.insert(get_row(&table, k)?);
+            }
+        }
+        let storage_rows = storage_pre.into_iter().collect();
         drop(table);
         let table = txn.open_table(tables::ACCOUNTS)?;
         let mut account_rows = Vec::with_capacity(accounts.len());
@@ -627,7 +657,7 @@ impl WriteJournal {
         })
     }
 
-    fn restore(self, txn: &WriteTransaction) -> Result<(), ExecutionError> {
+    pub(crate) fn restore(self, txn: &WriteTransaction) -> Result<(), ExecutionError> {
         let mut table = txn.open_table(tables::CONTRACT_STORAGE)?;
         for (k, pre) in self.storage_rows {
             match pre {
@@ -818,9 +848,12 @@ impl Host for ContractHost<'_> {
         child_active.push(target_addr);
 
         let mut child_storage = BTreeMap::new();
+        let mut nested_child_writes = BTreeMap::new();
         for ((c, k), v) in &self.child_storage_writes {
             if *c == *target {
                 child_storage.insert(k.clone(), v.clone());
+            } else {
+                nested_child_writes.insert((*c, k.clone()), v.clone());
             }
         }
 
@@ -832,7 +865,7 @@ impl Host for ContractHost<'_> {
             timestamp: self.timestamp,
             reads: child_reads,
             storage_writes: child_storage,
-            child_storage_writes: self.child_storage_writes.clone(),
+            child_storage_writes: nested_child_writes,
             accounts: self.accounts.clone(),
             events: Vec::new(),
             read_error: RefCell::new(None),
@@ -855,12 +888,13 @@ impl Host for ContractHost<'_> {
                 if child.read_error.borrow().is_some() {
                     return Err(ContractError::Custom(500));
                 }
-                // Merge child storage writes, nested child writes, accounts, and events.
-                for (k, v) in child.storage_writes {
-                    self.child_storage_writes.insert((*target, k), v);
-                }
+                // Merge nested child writes first, then this target's own storage writes
+                // so a second CPI to the same target cannot be clobbered by stale writes.
                 for (k, v) in child.child_storage_writes {
                     self.child_storage_writes.insert(k, v);
+                }
+                for (k, v) in child.storage_writes {
+                    self.child_storage_writes.insert((*target, k), v);
                 }
                 self.accounts = child.accounts;
                 self.events.extend(child.events);
@@ -1530,6 +1564,15 @@ impl ContractRunner {
         call: WasmCall<'_>,
         gas_used: &mut u64,
     ) -> Result<(Vec<u8>, Vec<ContractEvent>), ExecutionError> {
+        self.execute_wasm_call_with_gas_and_journal(call, gas_used)
+            .map(|(out, events, _)| (out, events))
+    }
+
+    pub(crate) fn execute_wasm_call_with_gas_and_journal(
+        &mut self,
+        call: WasmCall<'_>,
+        gas_used: &mut u64,
+    ) -> WasmCallJournalResult {
         let _ = self.get_or_compile_module(call.wasm)?;
         let key = kovanica_common::hash(call.wasm);
         let module = &self.modules[&key];
@@ -1562,9 +1605,9 @@ impl ContractRunner {
             &mut host,
             gas_used,
         )?;
-        let events = host.commit()?;
+        let (events, journal) = host.commit_with_journal()?;
         log_events(&events);
-        Ok((out, events))
+        Ok((out, events, journal))
     }
 
     /// Same as [`ContractRunner::execute_wasm_call`], but dry-runs the call

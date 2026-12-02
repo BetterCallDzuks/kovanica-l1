@@ -134,8 +134,15 @@ impl Runtime {
     pub fn new() -> Self {
         // Wasmi engine is deterministic by design. Fuel metering must be
         // enabled at engine level or `Store::set_fuel` refuses to run.
+        // Disable multi-memory (prevents N-memory host OOM).
+        // NOTE(B4): `floats(false)` cannot be enabled unconditionally while
+        // standard Rust `serde`+`bincode` contracts (including `kovanica-vault`)
+        // emit unused `f64` type signatures via `serde::de::Unexpected::Float(f64)`.
+        // Cross-architecture NaN determinism requires a NaN-canonicalizing
+        // instrumentation pass or float-free contract codecs behind an activation gate.
         let mut config = wasmi::Config::default();
         config.consume_fuel(true);
+        config.wasm_multi_memory(false);
         let engine = Engine::new(&config);
         Self { engine }
     }
@@ -238,7 +245,11 @@ impl Runtime {
         }
 
         let limits = StoreLimitsBuilder::new()
-            .memory_size(config.memory_limit_pages as usize * WASM_PAGE_BYTES)
+            .memory_size((config.memory_limit_pages as usize).saturating_mul(WASM_PAGE_BYTES))
+            .memories(1)
+            .tables(4)
+            .table_elements(16_384)
+            .instances(1)
             .trap_on_grow_failure(true)
             .build();
         let gas_hardening_active = config.gas_hardening_active;
@@ -1514,5 +1525,26 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn runtime_rejects_multi_memory_module() {
+        let runtime = Runtime::new();
+        // Minimal WASM binary with Memory section declaring 2 memories (min 1 page each)
+        let multi_mem_wasm: &[u8] = &[
+            0x00, 0x61, 0x73, 0x6d, // \0asm
+            0x01, 0x00, 0x00, 0x00, // version 1
+            0x05, 0x05, // Memory section, 5 bytes
+            0x02, // 2 memories
+            0x00, 0x01, // mem 0: min 1
+            0x00, 0x01, // mem 1: min 1
+        ];
+        assert!(
+            matches!(
+                runtime.compile(multi_mem_wasm),
+                Err(RuntimeError::Compilation(_))
+            ),
+            "multi-memory WASM modules must be rejected"
+        );
     }
 }
