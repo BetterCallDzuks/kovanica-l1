@@ -1035,7 +1035,9 @@ mod tests {
 
         // 3. Invalid PoW hash is rejected (declared hash meets target so InvalidPowHash triggers)
         let mut invalid_header = header.clone();
-        invalid_header.pow_hash = Some(Hash([0x00; 32]));
+        let mut bad_pow = [0u8; 32];
+        bad_pow[31] = 1;
+        invalid_header.pow_hash = Some(Hash(bad_pow));
         let invalid_block = invalid_header.to_statement_block(vec![]);
         assert!(matches!(
             verify_block(&empty_keys, chain_id, &invalid_block),
