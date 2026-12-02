@@ -1001,8 +1001,8 @@ pub fn sync_mobile_node_peer(
         });
     }
 
-    let start_round = local_tip + 1;
-    let end_round = std::cmp::min(remote_tip, local_tip + max_blocks.max(1));
+    let start_round = local_tip.saturating_add(1);
+    let end_round = std::cmp::min(remote_tip, local_tip.saturating_add(max_blocks.max(1)));
     let mut synced_blocks = 0u64;
 
     let write_txn = storage.begin_write().map_err(failed)?;

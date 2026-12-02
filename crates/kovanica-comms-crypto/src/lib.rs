@@ -170,7 +170,7 @@ impl E2eCipher for X25519Cipher {
         if sealed.ct.len() > MAX_CT {
             return Err(CryptoError::TooLarge);
         }
-        if sealed.epk.iter().all(|b| *b == 0) {
+        if is_all_zero_ct(&sealed.epk) {
             return Err(CryptoError::InvalidKey);
         }
 

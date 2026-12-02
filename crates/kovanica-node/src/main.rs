@@ -14064,6 +14064,29 @@ mod b1_epoch_restart_repro {
     }
 
     #[test]
+    fn test_kovanica_mainnet_genesis_and_tag_unchanged() {
+        use kovanica_types::signing::chain_id;
+
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mainnet_dir = root.join("mainnet");
+        assert!(mainnet_dir.join("genesis_validators.toml").exists());
+        assert!(mainnet_dir.join("founder_premine.hex").exists());
+        assert!(mainnet_dir.join("genesis.json").exists());
+        assert!(
+            !mainnet_dir.join("funded_accounts.toml").exists(),
+            "mainnet genesis directory must never contain funded_accounts.toml"
+        );
+
+        let config = genesis_bundle_config(chain_id::MAINNET, &mainnet_dir)
+            .expect("must load mainnet/ genesis config");
+        let tag = network_tag_from_config(&config).expect("must compute mainnet network tag");
+        assert_eq!(
+            tag, "1-f35df34c92001436",
+            "kovanica-mainnet network tag must be byte-identical to the canonical frozen tag"
+        );
+    }
+
+    #[test]
     fn test_mainnet_genesis_tooling_and_no_stake_82m_invariants() {
         use kovanica_types::signing::chain_id;
 

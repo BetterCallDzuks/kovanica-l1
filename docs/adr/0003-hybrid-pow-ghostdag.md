@@ -38,6 +38,7 @@ On 2026-11-05, project owner Toni locked a strategic change in product consensus
 
 3. **Chain Plan:**
    - Introduce planned Chain ID `5` dedicated to the hybrid PoW testnet, gated behind a feature/flag `hybrid-pow`. (Documented intent only in P0; runtime wiring deferred to subsequent phases).
+   - *Historical amendment (frozen in `docs/AGENT-RULES.md`):* The intermediate Chain ID `5` proposal was superseded; Hybrid PoW + GHOSTDAG runs natively on canonical Chain IDs `1` (mainnet), `2` (testnet), and `3` (devnet), with legacy `1337` retired.
 
 4. **Public Launch Gating:**
    - Public launch is formally gated on passing the Hybrid Testnet M8 milestone.
