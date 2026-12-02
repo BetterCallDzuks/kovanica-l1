@@ -5857,6 +5857,7 @@ mod tests {
         let storage2 = Storage::new(dir2.path().join("t.redb")).expect("storage");
         let mut ctx2 = setup_funded_sender(&storage2, &sender, 1_000 * K);
         ctx2.signing_ctx = testnet;
+        ctx2.emission_policy = Some(EmissionPolicy::NoStake82M);
         let tx = signed_tx_for(
             &key,
             TransactionKind::Transfer {
@@ -7250,6 +7251,9 @@ mod tests {
     ) -> ExecutionContext {
         let mut ctx = setup_funded_sender(storage, &address_of(key), balance);
         ctx.signing_ctx = SigningContext::new(chain);
+        if chain_id::is_hybrid(chain) {
+            ctx.emission_policy = Some(EmissionPolicy::NoStake82M);
+        }
         ctx
     }
 
