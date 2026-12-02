@@ -130,6 +130,9 @@ use crate::ExecutionError;
 /// Raw storage-key prefix reserved for host bookkeeping inside a contract's
 /// namespace. Contract `storage_get`/`storage_set` on it are rejected.
 pub const RESERVED_HOST_PREFIX: &[u8] = b"kvnc/host/";
+/// Maximum total cross-contract calls (CPI) permitted within a single top-level
+/// contract execution, bounding overlay cloning and native dispatch breadth.
+pub const MAX_CPI_CALLS_PER_TX: u32 = 64;
 /// Raw-key prefix of one custody sub-account entry (followed by 32 bytes).
 const CUSTODY_PREFIX: &[u8] = b"kvnc/host/custody/";
 /// Raw key of the per-contract custody total.
@@ -255,6 +258,8 @@ pub struct ContractHost<'a> {
     signed_value: u64,
     /// Current cross-contract call nesting depth (`0` for top-level call).
     call_depth: u8,
+    /// Cumulative CPI sub-calls invoked during this top-level execution (bounded by `MAX_CPI_CALLS_PER_TX`).
+    cpi_calls: u32,
     /// Active contract call stack for reentrancy protection.
     active_contracts: Vec<Address>,
 }
@@ -287,6 +292,7 @@ impl<'a> ContractHost<'a> {
             attached_value: 0,
             signed_value: 0,
             call_depth: 0,
+            cpi_calls: 0,
             active_contracts: vec![contract],
         })
     }
@@ -321,6 +327,7 @@ impl<'a> ContractHost<'a> {
             attached_value: 0,
             signed_value: 0,
             call_depth: 0,
+            cpi_calls: 0,
             active_contracts: vec![contract],
         }
     }
@@ -817,6 +824,10 @@ impl Host for ContractHost<'_> {
         if self.call_depth >= kovanica_params::MAX_CROSS_CONTRACT_CALL_DEPTH {
             return Err(ContractError::Overflow);
         }
+        if self.cpi_calls >= MAX_CPI_CALLS_PER_TX {
+            return Err(ContractError::Overflow);
+        }
+        self.cpi_calls = self.cpi_calls.saturating_add(1);
         let target_addr = Address(*target);
         // Reentrancy guard: refuse calling back into any active contract on the stack.
         if self.active_contracts.contains(&target_addr) {
@@ -872,6 +883,7 @@ impl Host for ContractHost<'_> {
             attached_value: 0,
             signed_value: 0,
             call_depth: self.call_depth + 1,
+            cpi_calls: self.cpi_calls,
             active_contracts: child_active,
         };
 
@@ -883,7 +895,11 @@ impl Host for ContractHost<'_> {
             child.signed_value = value_u64;
         }
 
-        match dispatch_entry(method, &mut child, args) {
+        let res = dispatch_entry(method, &mut child, args);
+        // Propagate cumulative CPI count even on failure so reverting sub-calls
+        // cannot be looped past `MAX_CPI_CALLS_PER_TX`.
+        self.cpi_calls = child.cpi_calls;
+        match res {
             Ok(ret) => {
                 if child.read_error.borrow().is_some() {
                     return Err(ContractError::Custom(500));
@@ -2631,6 +2647,35 @@ pub(crate) mod tests {
             &storage,
         )
         .expect("token_transfer from contract_a should succeed after CPI");
+    }
+
+    #[test]
+    fn cpi_breadth_cap_rejects_excessive_subcalls() {
+        let (_dir, storage) = open_storage();
+        let contract_a = addr(43);
+        let contract_b = addr(44);
+        let user = addr(1);
+        deploy(&storage, &contract_a);
+        deploy(&storage, &contract_b);
+
+        let create_args = token_create_args(1_000);
+        let mut host_a = ContractHost::new(&storage, contract_a, user, 10, 10).unwrap();
+
+        // Exhaust all MAX_CPI_CALLS_PER_TX sub-call slots (1 success + 63 AlreadyExists).
+        for idx in 0..MAX_CPI_CALLS_PER_TX {
+            let res = host_a.call_contract(&contract_b.0, "token_create", &create_args, 0);
+            if idx == 0 {
+                assert!(res.is_ok());
+            } else {
+                assert_eq!(res, Err(ContractError::AlreadyExists));
+            }
+        }
+
+        // The next CPI attempt must fail with Overflow regardless of target/args.
+        assert_eq!(
+            host_a.call_contract(&contract_b.0, "token_create", &create_args, 0),
+            Err(ContractError::Overflow)
+        );
     }
 
     // (d) Wasmi e2e: build kovanica-token for wasm32 inside the test (isolated
