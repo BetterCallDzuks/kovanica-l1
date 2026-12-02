@@ -7,7 +7,7 @@
   - Committer logic: [`crates/kovanica-consensus/src/committer.rs`](../../crates/kovanica-consensus/src/committer.rs)
   - Vote storage: [`crates/kovanica-storage/src/consensus_store.rs`](../../crates/kovanica-storage/src/consensus_store.rs)
   - Related RFCs:
-    - [`RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md`](../archive/RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md)
+    - `RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md` (retired, see git history / ADR 0003)
     - [`RFC-005-STATE-COMMITMENT-PRUNING-AND-VERIFIABLE-STATE-SYNC.md`](./RFC-005-STATE-COMMITMENT-PRUNING-AND-VERIFIABLE-STATE-SYNC.md)
     - [`RFC-006-P2P-NETWORK-PROTOCOL-AND-MEMPOOL.md`](./RFC-006-P2P-NETWORK-PROTOCOL-AND-MEMPOOL.md)
 

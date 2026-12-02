@@ -9,8 +9,8 @@
   - Engine equivocation check: [`crates/kovanica-consensus/src/engine.rs`](../../crates/kovanica-consensus/src/engine.rs)
   - Execution processing: [`crates/kovanica-execution/src/lib.rs`](../../crates/kovanica-execution/src/lib.rs)
   - Related RFCs:
-    - [`RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md`](../archive/RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md)
-    - [`RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md`](../archive/RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md)
+    - `RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md` (retired, see git history / ADR 0003)
+    - `RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md` (retired, see git history)
 
 ---
 

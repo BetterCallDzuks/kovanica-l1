@@ -7,7 +7,7 @@
   - Timeout and SkipCert types: [`crates/kovanica-types/src/timeout.rs`](../../crates/kovanica-types/src/timeout.rs)
   - Committer integration: [`crates/kovanica-consensus/src/committer.rs`](../../crates/kovanica-consensus/src/committer.rs)
   - Related RFCs:
-    - [`RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md`](../archive/RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md)
+    - `RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md` (retired, see git history / ADR 0003)
     - [`RFC-006-P2P-NETWORK-PROTOCOL-AND-MEMPOOL.md`](./RFC-006-P2P-NETWORK-PROTOCOL-AND-MEMPOOL.md)
 
 ---

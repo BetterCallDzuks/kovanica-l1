@@ -7,8 +7,8 @@
   - Consensus VRF election: [`crates/kovanica-consensus/src/engine.rs`](../../crates/kovanica-consensus/src/engine.rs)
   - Min-digest replacement: [`crates/kovanica-dag/src/dag_store.rs`](../../crates/kovanica-dag/src/dag_store.rs)
   - Related RFCs:
-    - [`RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md`](../archive/RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md)
-    - [`RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md`](../archive/RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md)
+    - `RFC-002-MYSTICETI-DAG-CONSENSUS-AND-LEADER-LOGIC.md` (retired, see git history / ADR 0003)
+    - `RFC-003-STAKING-EPOCHS-AND-VALIDATOR-LIFECYCLE.md` (retired, see git history)
 
 ---
 
@@ -27,8 +27,7 @@ Obje funkcionalnosti su zaštićene konfiguracijskim prekidačima (`use_vrf_lead
 > The proof is **96 bytes** (`Gamma(32) ‖ c(32) ‖ s(32)`), carried in
 > `StatementBlock::statements` behind the `b"KUNA-VRF1"` magic (137 bytes total; `KVNC-VRF1` before the chain-4 reset)
 > and covered by `compute_digest_statements`. The RFC 9381 80-byte proof length
-> does **not** apply. Suite, byte layout and the full file:line map:
-> `docs/archive/VRF-PROOF-LENGTH.md`.
+> does **not** apply.
 >
 > This note supersedes the "Not activated" wording below for the *statements
 > framing* only: the digest-covered `b"KUNA-VRF1"` VRF blob does exist in the
@@ -40,8 +39,7 @@ Obje funkcionalnosti su zaštićene konfiguracijskim prekidačima (`use_vrf_lead
 ### Already in tree
 
 - `kovanica-crypto` implements the VRF (`vrf_prove` / `vrf_verify`) on top of the
-  `ecvrf` 0.4.3 crate — ristretto255 + SHA3, **not** an RFC 9381 ciphersuite
-  (proof layout and the 96 B vs 80 B question: `docs/archive/VRF-PROOF-LENGTH.md`).
+  `ecvrf` 0.4.3 crate — ristretto255 + SHA3, **not** an RFC 9381 ciphersuite (96-byte proof).
 - `Authority` / `AuthorityInfo` already carry an optional `vrf_public_key`.
 - `Committee::leader_with_vrf` selects the lowest stake-weighted VRF hash when
   every authority in the map has an output, and otherwise falls back to

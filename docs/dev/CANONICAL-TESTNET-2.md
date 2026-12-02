@@ -170,8 +170,8 @@ Prometheus and Grafana) plus `ops/docker/test-chain2-cluster.sh`.
 - **Chain 5** (`HYBRID_TESTNET`) — retired. The constant remains only as an alias for
   kovanica-testnet (chain ID 2) so that older configs and fixtures keep resolving; no node, genesis file or
   test suite targets Chain 5 as a distinct network.
-- **Chain 4** (`TESTNET_V2`) — removed from the registry. Marketing and launch
-  material for it is archived under `docs/archive/`.
+- **Chain 4** (`TESTNET_V2`) — removed from the registry; retired marketing and launch
+  material lives only in git history.
 
 Retired networks must not be reintroduced by copying their genesis files, keys or
 data directories; a new network needs a new registered chain ID and a new genesis
