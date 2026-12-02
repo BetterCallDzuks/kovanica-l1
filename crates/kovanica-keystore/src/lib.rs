@@ -614,10 +614,10 @@ fn decode_hex_field(value: Option<&str>, name: &str, len: usize) -> Result<Vec<u
 
 /// The v1 XOR format is retained solely for explicit, identity-checked migration.
 fn xor_keystream(data: &[u8], passphrase: &str) -> Vec<u8> {
-    let key = Hash::new(passphrase.as_bytes());
+    let key = Zeroizing::new(Hash::new(passphrase.as_bytes()).0);
     data.iter()
         .enumerate()
-        .map(|(i, byte)| byte ^ key.0[i % key.0.len()])
+        .map(|(i, byte)| byte ^ key[i % key.len()])
         .collect()
 }
 

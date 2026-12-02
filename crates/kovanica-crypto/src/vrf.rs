@@ -11,7 +11,9 @@
 
 use ecvrf::{keygen, prove, verify, VrfPk, VrfProof, VrfSk};
 use kovanica_types::crypto::PublicKey;
+use std::fmt;
 use thiserror::Error;
+use zeroize::{Zeroize, Zeroizing};
 
 /// VRF output: 32-byte hash (deterministic) + 96-byte proof (non-deterministic).
 ///
@@ -49,19 +51,28 @@ impl VRFOutput {
 }
 
 /// VRF keypair (secret + public key)
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct VRFKeyPair {
-    /// Secret key (32-byte scalar)
-    secret: [u8; 32],
+    /// Secret key (32-byte scalar, zeroized on drop)
+    secret: Zeroizing<[u8; 32]>,
     /// Public key (32-byte compressed Ristretto point)
     public: [u8; 32],
+}
+
+impl fmt::Debug for VRFKeyPair {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VRFKeyPair")
+            .field("secret", &"<redacted>")
+            .field("public", &self.public)
+            .finish()
+    }
 }
 
 impl VRFKeyPair {
     /// Generate a new VRF keypair
     pub fn generate() -> Self {
         let (sk, pk) = keygen();
-        let mut secret = [0u8; 32];
+        let mut secret = Zeroizing::new([0u8; 32]);
         let mut public = [0u8; 32];
         secret.copy_from_slice(&sk.to_bytes());
         public.copy_from_slice(&pk.to_bytes());
@@ -69,12 +80,23 @@ impl VRFKeyPair {
     }
 
     /// Create from raw secret key bytes (32-byte scalar)
-    pub fn from_secret(secret: [u8; 32]) -> Result<Self, VRFError> {
-        let sk = VrfSk::from_bytes(&secret).map_err(|_| VRFError::InvalidSecretKey)?;
+    pub fn from_secret(mut secret: [u8; 32]) -> Result<Self, VRFError> {
+        let sk = match VrfSk::from_bytes(&secret) {
+            Ok(sk) => sk,
+            Err(_) => {
+                secret.zeroize();
+                return Err(VRFError::InvalidSecretKey);
+            }
+        };
         let pk = VrfPk::new(&sk);
         let mut public = [0u8; 32];
         public.copy_from_slice(&pk.to_bytes());
-        Ok(Self { secret, public })
+        let wrapped = Zeroizing::new(secret);
+        secret.zeroize();
+        Ok(Self {
+            secret: wrapped,
+            public,
+        })
     }
 
     /// Get the secret key as ecvrf VrfSk (for proving)
@@ -122,16 +144,16 @@ pub fn vrf_verify(
 /// Derive a deterministic VRF secret from any 32-byte seed (e.g. validator Ed25519 seed).
 /// Uses blake3(seed || counter) and retries with incremented counter if scalar is invalid.
 pub fn derive_vrf_secret_from_seed(seed: &[u8; 32]) -> [u8; 32] {
-    use blake3::hash;
     let mut counter: u32 = 0;
     loop {
-        let mut input = Vec::with_capacity(36);
-        input.extend_from_slice(seed.as_slice());
-        input.extend_from_slice(&counter.to_le_bytes());
-        let derived = hash(&input).as_bytes()[..32].try_into().unwrap();
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(seed);
+        hasher.update(&counter.to_le_bytes());
+        let mut derived: [u8; 32] = *hasher.finalize().as_bytes();
         if VRFKeyPair::from_secret(derived).is_ok() {
             return derived;
         }
+        derived.zeroize();
         counter += 1;
     }
 }
@@ -241,8 +263,8 @@ mod tests {
     #[test]
     fn vrf_from_secret_roundtrip() {
         let kp1 = VRFKeyPair::generate();
-        let kp2 = VRFKeyPair::from_secret(kp1.secret).unwrap();
-        assert_eq!(kp1.secret, kp2.secret);
+        let kp2 = VRFKeyPair::from_secret(*kp1.secret).unwrap();
+        assert_eq!(*kp1.secret, *kp2.secret);
         assert_eq!(kp1.public, kp2.public);
 
         let input = b"roundtrip test";
@@ -250,6 +272,18 @@ mod tests {
         let out2 = vrf_prove(&kp2, input);
         // Hash must be identical, proof will differ
         assert_eq!(out1.hash, out2.hash);
+    }
+
+    #[test]
+    fn vrf_keypair_debug_redacts_secret() {
+        let kp = VRFKeyPair::generate();
+        let dbg = format!("{:?}", kp);
+        assert!(dbg.contains("<redacted>"));
+        let secret_dbg = format!("{:?}", *kp.secret);
+        assert!(
+            !dbg.contains(&secret_dbg),
+            "VRFKeyPair Debug output must never leak secret bytes"
+        );
     }
 
     #[test]

@@ -7,7 +7,16 @@
 use chacha20poly1305::aead::Aead;
 use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{SigningKey, VerifyingKey};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
+
+/// Constant-time check that every byte in `bytes` is zero.
+fn is_all_zero_ct(bytes: &[u8]) -> bool {
+    let mut acc = 0u8;
+    for &b in bytes {
+        acc |= b;
+    }
+    std::hint::black_box(acc) == 0
+}
 
 /// Raw Ed25519 public key bytes.
 pub type PublicKey = [u8; 32];
@@ -68,6 +77,17 @@ pub trait KeyExchange {
 pub struct X25519Cipher {
     static_secret: [u8; 32],
     fixed_ephemeral: Option<([u8; 32], [u8; 24])>,
+    fixed_ephemeral_used: bool,
+}
+
+impl Drop for X25519Cipher {
+    fn drop(&mut self) {
+        self.static_secret.zeroize();
+        if let Some((ref mut s, ref mut n)) = self.fixed_ephemeral {
+            s.zeroize();
+            n.zeroize();
+        }
+    }
 }
 
 impl X25519Cipher {
@@ -77,10 +97,12 @@ impl X25519Cipher {
         Self {
             static_secret: ed25519_seed_to_x25519_secret(ed25519_seed),
             fixed_ephemeral: None,
+            fixed_ephemeral_used: false,
         }
     }
 
-    /// KAT/tests only: pinned ephemeral secret and nonce (deterministic `seal`).
+    /// KAT/tests only: pinned ephemeral secret and nonce (one-shot deterministic `seal`).
+    /// Consumes the pinned `(ephemeral_secret, nonce)` on first `seal` and refuses reuse.
     pub fn deterministic_from_seed(
         ed25519_seed: &SecretSeed,
         ephemeral_secret: [u8; 32],
@@ -89,6 +111,7 @@ impl X25519Cipher {
         Self {
             static_secret: ed25519_seed_to_x25519_secret(ed25519_seed),
             fixed_ephemeral: Some((ephemeral_secret, nonce)),
+            fixed_ephemeral_used: false,
         }
     }
 }
@@ -110,8 +133,12 @@ impl E2eCipher for X25519Cipher {
 
         let rcp_x25519 = try_ed25519_pub_to_x25519(recipient).ok_or(CryptoError::InvalidKey)?;
 
-        let (mut eph_secret, nonce) = match self.fixed_ephemeral {
-            Some((s, n)) => (s, n),
+        let (mut eph_secret, nonce) = match self.fixed_ephemeral.take() {
+            Some((s, n)) => {
+                self.fixed_ephemeral_used = true;
+                (s, n)
+            }
+            None if self.fixed_ephemeral_used => return Err(CryptoError::Aead),
             None => (random_bytes::<32>(), random_bytes::<24>()),
         };
 
@@ -119,7 +146,7 @@ impl E2eCipher for X25519Cipher {
         let mut shared = x25519_dalek::x25519(eph_secret, rcp_x25519);
         eph_secret.zeroize();
 
-        if shared.iter().all(|b| *b == 0) {
+        if is_all_zero_ct(&shared) {
             shared.zeroize();
             return Err(CryptoError::InvalidKey);
         }
@@ -148,7 +175,7 @@ impl E2eCipher for X25519Cipher {
         }
 
         let mut shared = x25519_dalek::x25519(self.static_secret, sealed.epk);
-        if shared.iter().all(|b| *b == 0) {
+        if is_all_zero_ct(&shared) {
             shared.zeroize();
             return Err(CryptoError::InvalidKey);
         }
@@ -174,10 +201,10 @@ impl KeyExchange for X25519Cipher {
 
 /// `BLAKE3( b"kvnc/comms/e2e/v1" ‖ shared )` — the house KDF (§2.2/§2.5).
 pub fn kdf_v1(shared: &[u8; 32]) -> [u8; 32] {
-    let mut buf = Vec::with_capacity(E2E_V1_DOMAIN.len() + 32);
-    buf.extend_from_slice(E2E_V1_DOMAIN);
-    buf.extend_from_slice(shared);
-    kovanica_common::hash(&buf)
+    let mut buf = Zeroizing::new([0u8; E2E_V1_DOMAIN.len() + 32]);
+    buf[..E2E_V1_DOMAIN.len()].copy_from_slice(E2E_V1_DOMAIN);
+    buf[E2E_V1_DOMAIN.len()..].copy_from_slice(shared);
+    kovanica_common::hash(buf.as_slice())
 }
 
 /// `aad = b"kvnc/comms/e2e/v1" ‖ to_comms_id(32) ‖ from_comms_id(32)` (§2.2).
@@ -400,5 +427,23 @@ mod tests {
         let from = [0x22u8; 32];
         let expected = [E2E_V1_DOMAIN, to.as_slice(), from.as_slice()].concat();
         assert_eq!(e2e_aad(&to, &from), expected);
+    }
+
+    #[test]
+    fn deterministic_cipher_refuses_second_seal_nonce_reuse() {
+        let mut sender = X25519Cipher::deterministic_from_seed(&SENDER_SEED, EPH_SECRET, NONCE);
+        assert!(sender.seal(&recipient_pub(), b"first", &aad()).is_ok());
+        assert!(matches!(
+            sender.seal(&recipient_pub(), b"second", &aad()),
+            Err(CryptoError::Aead)
+        ));
+    }
+
+    #[test]
+    fn ct_is_all_zero_check_works() {
+        assert!(is_all_zero_ct(&[0u8; 32]));
+        let mut nz = [0u8; 32];
+        nz[31] = 1;
+        assert!(!is_all_zero_ct(&nz));
     }
 }
