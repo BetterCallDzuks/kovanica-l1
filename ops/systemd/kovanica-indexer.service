@@ -1,0 +1,63 @@
+[Unit]
+Description=Kovanica Block & Transaction Indexer Service
+Documentation=https://github.com/BetterCallDzuks/kovanica-l1
+After=network-online.target kovanica-node.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=kovanica
+Group=kovanica
+UMask=0027
+WorkingDirectory=/var/lib/kovanica
+StateDirectory=kovanica
+ConfigurationDirectory=kovanica
+
+# Default to loopback bind so nginx fronts any external traffic
+Environment=KOVANICA_INDEXER_LISTEN=127.0.0.1:8787
+Environment=KOVANICA_INDEXER_DATA_DIR=/var/lib/kovanica/indexer
+Environment=KOVANICA_INDEXER_NODE_RPC=http://127.0.0.1:8545
+Environment=RUST_LOG=info
+
+# Load environment configuration overrides (mode 0600)
+EnvironmentFile=-/etc/kovanica/kovanica-indexer.env
+
+ExecStart=/usr/local/bin/kovanica-indexer
+
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=16384
+
+# Resource budget conforming to 2-4 GB VPS footprint
+MemoryMax=512M
+MemoryAccounting=yes
+
+# Sandboxing and security hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/kovanica
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
