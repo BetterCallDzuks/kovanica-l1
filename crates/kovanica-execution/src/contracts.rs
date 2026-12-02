@@ -612,6 +612,10 @@ fn apply_overlay(
 /// `CONTRACT_STORAGE` key: (contract address, namespaced key).
 type StorageRowKey = ([u8; 32], [u8; 32]);
 
+/// Return tuple for [`ContractRunner::execute_wasm_call_with_gas_and_journal`].
+pub(crate) type WasmCallJournalResult =
+    Result<(Vec<u8>, Vec<ContractEvent>, Option<WriteJournal>), ExecutionError>;
+
 /// Pre-images of every row a call overlay is about to write.
 pub(crate) struct WriteJournal {
     storage_rows: Vec<(StorageRowKey, Option<Vec<u8>>)>,
@@ -1568,7 +1572,7 @@ impl ContractRunner {
         &mut self,
         call: WasmCall<'_>,
         gas_used: &mut u64,
-    ) -> Result<(Vec<u8>, Vec<ContractEvent>, Option<WriteJournal>), ExecutionError> {
+    ) -> WasmCallJournalResult {
         let _ = self.get_or_compile_module(call.wasm)?;
         let key = kovanica_common::hash(call.wasm);
         let module = &self.modules[&key];
