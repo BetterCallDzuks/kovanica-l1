@@ -1,5 +1,5 @@
 ---
-kovanica_version: "1.0.1"
+kovanica_version: "1.0.2"
 kovanica_chain_id: 2
 kovanica_data_dir: "/var/lib/kovanica"
 kovanica_config_dir: "/etc/kovanica"
