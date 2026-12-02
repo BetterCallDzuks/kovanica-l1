@@ -78,11 +78,9 @@ pub type VaultId = [u8; 32];
 /// freezes the vault at what had vested; the beneficiary can still `claim`
 /// the vested-but-unclaimed amount afterwards.
 ///
-/// Changing this alters state transitions, so — like the other hardening
-/// gates in `kovanica-types` — it stays `u64::MAX` (inert) until it is
-/// switched on for every validator at a coordinated genesis reset. The
+/// Active from genesis (`0`) on fresh Mainnet/Testnet/Devnet chains. The
 /// comparison is against [`Host::block_height`].
-pub const CANCEL_PROTECTS_VESTED_FROM_HEIGHT: Height = Height::MAX;
+pub const CANCEL_PROTECTS_VESTED_FROM_HEIGHT: Height = 0;
 
 /// bincode failed while serializing a vault record — infallible for these
 /// field types in practice; surfaces state-layer corruption.
@@ -717,23 +715,26 @@ mod tests {
             Err(ContractError::Unauthorized)
         );
 
-        // Creator cancels → remaining 50 returns to creator.
+        // Creator cancels at t=1_600 (60% vested = 60, 40 unvested):
+        // only the unvested 40 returns to creator; the 10 vested-but-unclaimed
+        // remains protected in escrow for the beneficiary.
         host.set_caller(addr(CREATOR));
         host.set_timestamp(1_600);
         Vault::cancel(&mut host, id).unwrap();
-        assert_eq!(host.balance_of(&escrow), 0);
-        assert_eq!(host.balance_of(&addr(CREATOR)), 950); // 900 + 50 returned
+        assert_eq!(host.balance_of(&escrow), 10);
+        assert_eq!(host.balance_of(&addr(CREATOR)), 940); // 900 + 40 returned
 
         let v = Vault::load(&host, &id).unwrap();
         assert!(v.cancelled);
         assert_eq!(v.claimed, 50);
+        assert_eq!(v.total, 60);
 
-        // Further claim / double cancel rejected.
+        // Beneficiary can still claim the 10 that vested before cancel,
+        // and nothing beyond it; double cancel is rejected.
         host.set_caller(addr(BENEFICIARY));
-        assert_eq!(
-            Vault::claim(&mut host, id),
-            Err(ContractError::InvalidInput)
-        );
+        assert_eq!(Vault::claim(&mut host, id).unwrap(), 10);
+        assert_eq!(host.balance_of(&escrow), 0);
+        assert_eq!(Vault::claim(&mut host, id).unwrap(), 0);
         host.set_caller(addr(CREATOR));
         assert_eq!(
             Vault::cancel(&mut host, id),
@@ -1035,38 +1036,42 @@ mod tests {
         );
     }
 
-    /// The public entry points must still run the legacy rule until the gate
-    /// is deliberately switched on.
+    /// The public entry points enforce the genesis-active vested-funds
+    /// protection gate: cancelling after full vesting claws back nothing.
     #[test]
     fn public_entry_points_use_the_declared_gate() {
-        assert_eq!(CANCEL_PROTECTS_VESTED_FROM_HEIGHT, Height::MAX);
+        assert_eq!(CANCEL_PROTECTS_VESTED_FROM_HEIGHT, 0);
         let mut host = setup(1_000, 500);
         let id = linear_vault(&mut host);
         host.set_timestamp(9_999);
         host.set_caller(addr(CREATOR));
         Vault::cancel(&mut host, id).unwrap();
-        assert_eq!(host.balance_of(&addr(CREATOR)), 1_000); // legacy: took it all
+        assert_eq!(host.balance_of(&addr(CREATOR)), 900); // protected: 0 clawed back
+        host.set_caller(addr(BENEFICIARY));
+        assert_eq!(Vault::claim(&mut host, id).unwrap(), 100);
+        assert_eq!(host.balance_of(&addr(BENEFICIARY)), 100);
     }
 
-    /// FINDING (unit mismatch): contract time on a live node is the block
-    /// height, but the CLI documents `--unlock-at` as unix seconds. A vault
-    /// created with a unix-seconds unlock never opens at any realistic height.
+    /// Historical demonstration (gate disabled via explicit `Height::MAX`):
+    /// contract time on a live node is the block height, so a vault created
+    /// with a unix-seconds unlock never opens at any realistic height.
     #[test]
     fn unix_seconds_unlock_never_opens_under_a_height_clock() {
         let unix_unlock: Timestamp = 1_800_000_000; // ~Jan 2027 as unix seconds
         assert!(kovanica_common::looks_like_unix_seconds(unix_unlock));
 
-        // Height clock at the very start of the chain.
+        // Height clock at the very start of the chain (legacy inert gate).
         let mut host = setup(1_000, kovanica_common::contract_time_from_height(100));
-        let id = Vault::create(
+        let id = Vault::create_with_gate(
             &mut host,
             addr(BENEFICIARY),
             100,
             VestingSchedule::Absolute {
                 unlock_at: unix_unlock,
             },
+            kovanica_common::Height::MAX,
         )
-        .unwrap(); // create accepts it: unlock_at > "now"
+        .unwrap();
 
         // ~38 years of 12 s leaders later (100 million heights): still locked.
         host.set_caller(addr(BENEFICIARY));
@@ -1109,18 +1114,18 @@ mod tests {
         assert!(Vault::create_with_gate(&mut host, addr(BENEFICIARY), 100, ok, 0).is_ok());
     }
 
-    /// The public entry point keeps today's behaviour until the gate is
-    /// deliberately switched on.
+    /// The public entry point rejects unix-seconds schedules from genesis (0).
     #[test]
-    fn public_create_still_accepts_unix_seconds_while_the_gate_is_inert() {
-        assert_eq!(
-            kovanica_common::REJECT_UNIX_SECONDS_FROM_HEIGHT,
-            kovanica_common::Height::MAX
-        );
+    fn public_create_rejects_unix_seconds_from_genesis() {
+        assert_eq!(kovanica_common::REJECT_UNIX_SECONDS_FROM_HEIGHT, 0);
         let mut host = setup(1_000, 100);
         let s = VestingSchedule::Absolute {
             unlock_at: 1_800_000_000,
         };
-        assert!(Vault::create(&mut host, addr(BENEFICIARY), 100, s).is_ok());
+        assert_eq!(
+            Vault::create(&mut host, addr(BENEFICIARY), 100, s),
+            Err(ContractError::InvalidInput)
+        );
+        assert_eq!(host.balance_of(&addr(CREATOR)), 1_000);
     }
 }
