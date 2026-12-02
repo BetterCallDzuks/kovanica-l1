@@ -11,7 +11,7 @@ spec:
       app.kubernetes.io/name: kovanica
       app.kubernetes.io/component: rpc
   endpoints:
-    - port: metrics
+    - port: rpc
       interval: 15s
       scrapeTimeout: 10s
       path: /metrics

@@ -11,15 +11,8 @@ spec:
     app.kubernetes.io/name: kovanica
     app.kubernetes.io/component: node
   ports:
+    # kovanica-node serves JSON-RPC, WebSockets (/ws), /health, and /metrics on rpc_port (8545)
     - name: rpc
       port: 8545
       targetPort: 8545
-      protocol: TCP
-    - name: ws
-      port: 8546
-      targetPort: 8546
-      protocol: TCP
-    - name: metrics
-      port: 9100
-      targetPort: 9100
       protocol: TCP

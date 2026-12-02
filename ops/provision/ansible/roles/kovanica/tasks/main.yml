@@ -23,22 +23,29 @@
     - "{{ kovanica_data_dir }}"
     - "{{ kovanica_config_dir }}"
 
-- name: Download release binary
+- name: Create versioned extract directory
+  ansible.builtin.file:
+    path: "/tmp/kovanica-extract-{{ kovanica_version }}"
+    state: directory
+    mode: "0700"
+
+- name: Download release binary (SHA256-verified against release SHA256SUMS)
   ansible.builtin.get_url:
     url: "{{ kovanica_release_base }}/v{{ kovanica_version }}-node/kovanica-node-{{ ansible_architecture }}-linux.tar.gz"
-    dest: "/tmp/kovanica-node.tar.gz"
+    dest: "/tmp/kovanica-node-{{ kovanica_version }}.tar.gz"
+    checksum: "sha256:{{ kovanica_release_base }}/v{{ kovanica_version }}-node/SHA256SUMS"
     mode: "0644"
 
 - name: Extract release binary
   ansible.builtin.unarchive:
-    src: "/tmp/kovanica-node.tar.gz"
-    dest: /tmp/kovanica-extract
+    src: "/tmp/kovanica-node-{{ kovanica_version }}.tar.gz"
+    dest: "/tmp/kovanica-extract-{{ kovanica_version }}"
     remote_src: true
-    creates: /tmp/kovanica-extract/kovanica-node
+    creates: "/tmp/kovanica-extract-{{ kovanica_version }}/kovanica-node"
 
 - name: Install binary
   ansible.builtin.copy:
-    src: /tmp/kovanica-extract/kovanica-node
+    src: "/tmp/kovanica-extract-{{ kovanica_version }}/kovanica-node"
     dest: "{{ kovanica_binary }}"
     mode: "0755"
     remote_src: true

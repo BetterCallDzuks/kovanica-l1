@@ -18,6 +18,9 @@ spec:
         {{- include "kovanica.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: node
     spec:
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -26,6 +29,11 @@ spec:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           command:
             - kovanica-node
           args:
@@ -40,12 +48,6 @@ spec:
               protocol: TCP
             - name: rpc
               containerPort: {{ .Values.service.rpc.port }}
-              protocol: TCP
-            - name: ws
-              containerPort: {{ .Values.service.ws.port }}
-              protocol: TCP
-            - name: metrics
-              containerPort: {{ .Values.service.metrics.port }}
               protocol: TCP
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -81,6 +83,10 @@ spec:
             secretName: {{ include "kovanica.fullname" . }}-keystore
             optional: true
         {{- end }}
+        {{- if not .Values.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -106,8 +112,4 @@ spec:
         resources:
           requests:
             storage: {{ .Values.persistence.size | quote }}
-  {{- else }}
-      volumes:
-        - name: data
-          emptyDir: {}
   {{- end }}

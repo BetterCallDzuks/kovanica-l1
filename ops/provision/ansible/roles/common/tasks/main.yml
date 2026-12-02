@@ -29,6 +29,14 @@
     mode: "0644"
   notify: restart ssh
 
+- name: Set UFW default policies
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ufw default deny incoming
+    - ufw default allow outgoing
+    - ufw deny 8545/tcp
+  changed_when: false
+
 - name: Allow required TCP ports
   ansible.builtin.command: ufw allow {{ item }}/tcp
   loop: "{{ kovanica_ufw_allowed_tcp }}"

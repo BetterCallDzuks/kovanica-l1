@@ -10,15 +10,8 @@ spec:
   selector:
     {{- include "kovanica.selectorLabels" . | nindent 4 }}
   ports:
+    # kovanica-node serves JSON-RPC, WebSockets (/ws), /health, and /metrics on rpc port
     - name: rpc
       port: {{ .Values.service.rpc.port }}
       targetPort: rpc
-      protocol: TCP
-    - name: ws
-      port: {{ .Values.service.ws.port }}
-      targetPort: ws
-      protocol: TCP
-    - name: metrics
-      port: {{ .Values.service.metrics.port }}
-      targetPort: metrics
       protocol: TCP
