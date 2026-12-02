@@ -23,7 +23,7 @@ groups:
 
       # Sync stall alerts
       - alert: KovanicaBlockHeightStalled
-        expr: increase(block_height[5m]) == 0
+        expr: changes(block_height[5m]) == 0
         for: 5m
         labels:
           severity: warning
@@ -33,7 +33,7 @@ groups:
 
       - alert: KovanicaBlockHeightDrift
         expr: |
-          max by (instance) (block_height) - min by (instance) (block_height) > 10
+          max(block_height) - min(block_height) > 10
         for: 2m
         labels:
           severity: warning
@@ -51,24 +51,24 @@ groups:
           summary: "Kovanica commit latency high on {{ $labels.instance }}"
           description: "Commit latency is {{ $value }}ms (threshold: 5000ms). Consensus may be slow."
 
-      # Memory alerts
+      # Memory alerts (aligned below systemd MemoryMax=3G / 3072 MiB)
       - alert: KovanicaMemoryHigh
-        expr: rss_proxy > 3000
+        expr: rss_proxy > 2400
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Kovanica memory usage high on {{ $labels.instance }}"
-          description: "RSS proxy is {{ $value }}MB (threshold: 3000MB). Consider memory optimization or restart."
+          description: "RSS proxy is {{ $value }}MB (threshold: 2400MB). Consider memory optimization or restart."
 
       - alert: KovanicaMemoryCritical
-        expr: rss_proxy > 3500
+        expr: rss_proxy > 2750
         for: 1m
         labels:
           severity: critical
         annotations:
           summary: "Kovanica memory usage critical on {{ $labels.instance }}"
-          description: "RSS proxy is {{ $value }}MB (critical threshold: 3500MB). Node may OOM."
+          description: "RSS proxy is {{ $value }}MB (critical threshold: 2750MB; systemd MemoryMax=3072MB). Node may OOM."
 
       # Mempool alerts
       - alert: KovanicaMempoolBacklog
@@ -82,7 +82,7 @@ groups:
 
       # Node down alerts
       - alert: KVCNNodeDown
-        expr: up{job="kovanica"} == 0
+        expr: up{job=~"kovanica.*"} == 0
         for: 1m
         labels:
           severity: critical
@@ -101,7 +101,7 @@ groups:
           description: "Mergeset size is {{ $value }} blocks (threshold: 1000). Colouring may be slow."
 
       - alert: KovanicaMysticGhostColouringFallback
-        expr: increase(mysticghost_colouring_duration_ms{result="fallback"}[5m]) > 10
+        expr: increase(mysticghost_colouring_duration_ms_count{result="fallback"}[5m]) > 10
         for: 5m
         labels:
           severity: warning

@@ -8,13 +8,19 @@
 - name: Install backup script
   ansible.builtin.copy:
     dest: /usr/local/bin/kovanica-backup.sh
-    mode: "0755"
+    mode: "0750"
     content: |
       #!/bin/sh
       set -eu
+      umask 077
       stamp=$(date -u +%Y%m%dT%H%M%SZ)
       out="{{ kovanica_backup_dir }}/kovanica-${stamp}.tar.gz"
-      tar -czf "$out" {{ kovanica_backup_targets | join(' ') }}
+      tmp=$(mktemp "{{ kovanica_backup_dir }}/.kovanica-${stamp}.XXXXXX.tar.gz")
+      trap 'rm -f "$tmp"' EXIT INT TERM
+      tar -czf "$tmp" {{ kovanica_backup_targets | join(' ') }}
+      chmod 0600 "$tmp"
+      mv "$tmp" "$out"
+      trap - EXIT INT TERM
       find "{{ kovanica_backup_dir }}" -name 'kovanica-*.tar.gz' -mtime +{{ kovanica_backup_retention_days }} -delete
 
 - name: Schedule daily backup

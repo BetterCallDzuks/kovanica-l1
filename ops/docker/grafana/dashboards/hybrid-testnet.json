@@ -550,7 +550,7 @@
       "targets": [
         {
           "datasource": "Prometheus",
-          "expr": "commit_latency_ms",
+          "expr": "commit_latency",
           "legendFormat": "Commit Latency ({{instance}})",
           "refId": "A"
         }
