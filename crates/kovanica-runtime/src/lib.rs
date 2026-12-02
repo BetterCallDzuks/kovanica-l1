@@ -1849,8 +1849,10 @@ mod tests {
             let mut body = vec![0];
             body.extend([0x41, 0, 0x41, 32]); // tp=0, tl=32
             body.extend([0x41, 32, 0x41, 0]); // mp=32, ml=0 (empty utf-8)
-            body.extend([0x41, 64, 0x41]);
-            append_i32(&mut body, args_len); // ap=64, al=args_len
+            body.push(0x41);
+            append_i32(&mut body, 64); // ap=64
+            body.push(0x41);
+            append_i32(&mut body, args_len); // al=args_len
             body.extend([0x42, 0]); // value=0i64
             body.extend([0x41, 0, 0x41, 0]); // out_ptr=0, out_cap=0
             body.extend([0x10, 0, 0x1a, 0x42, 0, 0x0b]);
