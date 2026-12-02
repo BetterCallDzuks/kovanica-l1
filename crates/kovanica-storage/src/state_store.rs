@@ -359,13 +359,13 @@ impl StateStore {
         amount: u64,
     ) -> Result<u64, StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = match value {
-            Some(v) => Account::from_bytes(&v.value())?,
-            None => Account::default(),
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            match table.get(key)? {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
         };
-        drop(table);
         account.balance = account.balance.saturating_add(amount);
         self.set_account(txn, address, &account)?;
         Ok(account.balance)
@@ -413,13 +413,13 @@ impl StateStore {
         address: &Address,
     ) -> Result<u64, StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = match value {
-            Some(v) => Account::from_bytes(&v.value())?,
-            None => Account::default(),
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            match table.get(key)? {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
         };
-        drop(table);
         account.nonce = account.nonce.saturating_add(1);
         self.set_account(txn, address, &account)?;
         Ok(account.nonce)
@@ -433,13 +433,13 @@ impl StateStore {
         nonce: u64,
     ) -> Result<(), StateStoreError> {
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = match value {
-            Some(v) => Account::from_bytes(&v.value())?,
-            None => Account::default(),
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            match table.get(key)? {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
         };
-        drop(table);
         account.nonce = nonce;
         self.set_account(txn, address, &account)?;
         Ok(())
@@ -468,13 +468,13 @@ impl StateStore {
 
         // Update account
         let key = address_to_bytes(address);
-        let table = txn.open_table(crate::tables::ACCOUNTS)?;
-        let value = table.get(key)?;
-        let mut account = match value {
-            Some(v) => Account::from_bytes(&v.value())?,
-            None => Account::default(),
+        let mut account = {
+            let table = txn.open_table(crate::tables::ACCOUNTS)?;
+            match table.get(key)? {
+                Some(v) => Account::from_bytes(&v.value())?,
+                None => Account::default(),
+            }
         };
-        drop(table);
         account.code_hash = code_hash_bytes;
         account.code = code;
         self.set_account(txn, address, &account)?;
