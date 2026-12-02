@@ -6,22 +6,33 @@
     create_home: false
     shell: /usr/sbin/nologin
 
-- name: Download node_exporter
+- name: Set node_exporter arch
+  ansible.builtin.set_fact:
+    kovanica_node_exporter_arch: "{{ 'arm64' if ansible_architecture in ['aarch64', 'arm64'] else 'amd64' }}"
+
+- name: Create versioned node_exporter extract directory
+  ansible.builtin.file:
+    path: "/tmp/node_exporter-extract-{{ kovanica_node_exporter_version }}"
+    state: directory
+    mode: "0700"
+
+- name: Download node_exporter (SHA256-verified)
   ansible.builtin.get_url:
-    url: "https://github.com/prometheus/node_exporter/releases/download/v{{ kovanica_node_exporter_version }}/node_exporter-{{ kovanica_node_exporter_version }}.linux-amd64.tar.gz"
-    dest: /tmp/node_exporter.tar.gz
+    url: "https://github.com/prometheus/node_exporter/releases/download/v{{ kovanica_node_exporter_version }}/node_exporter-{{ kovanica_node_exporter_version }}.linux-{{ kovanica_node_exporter_arch }}.tar.gz"
+    dest: "/tmp/node_exporter-{{ kovanica_node_exporter_version }}.tar.gz"
+    checksum: "sha256:https://github.com/prometheus/node_exporter/releases/download/v{{ kovanica_node_exporter_version }}/sha256sums.txt"
     mode: "0644"
 
 - name: Extract node_exporter
   ansible.builtin.unarchive:
-    src: /tmp/node_exporter.tar.gz
-    dest: /tmp/node_exporter-extract
+    src: "/tmp/node_exporter-{{ kovanica_node_exporter_version }}.tar.gz"
+    dest: "/tmp/node_exporter-extract-{{ kovanica_node_exporter_version }}"
     remote_src: true
-    creates: /tmp/node_exporter-extract/node_exporter-{{ kovanica_node_exporter_version }}.linux-amd64/node_exporter
+    creates: "/tmp/node_exporter-extract-{{ kovanica_node_exporter_version }}/node_exporter-{{ kovanica_node_exporter_version }}.linux-{{ kovanica_node_exporter_arch }}/node_exporter"
 
 - name: Install node_exporter binary
   ansible.builtin.copy:
-    src: /tmp/node_exporter-extract/node_exporter-{{ kovanica_node_exporter_version }}.linux-amd64/node_exporter
+    src: "/tmp/node_exporter-extract-{{ kovanica_node_exporter_version }}/node_exporter-{{ kovanica_node_exporter_version }}.linux-{{ kovanica_node_exporter_arch }}/node_exporter"
     dest: /usr/local/bin/node_exporter
     mode: "0755"
     remote_src: true
@@ -35,8 +46,12 @@
       After=network.target
       [Service]
       User=node_exporter
-      ExecStart=/usr/local/bin/node_exporter --web.listen-address=:{{ kovanica_node_exporter_port }}
+      ExecStart=/usr/local/bin/node_exporter --web.listen-address=127.0.0.1:{{ kovanica_node_exporter_port }}
       Restart=always
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+      PrivateTmp=yes
       [Install]
       WantedBy=multi-user.target
     mode: "0644"
