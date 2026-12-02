@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: kovanica/kovanica-node
   pullPolicy: IfNotPresent
-  tag: "v0.3.0"
+  tag: "v1.0.0"
 
 imagePullSecrets: []
 nameOverride: ""
