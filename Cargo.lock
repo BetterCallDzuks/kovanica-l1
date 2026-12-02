@@ -137,6 +137,7 @@ dependencies = [
  "blake2",
  "cpufeatures 0.3.1",
  "password-hash",
+ "zeroize",
 ]
 
 [[package]]
@@ -2716,6 +2717,7 @@ dependencies = [
  "rand 0.8.8",
  "serde",
  "thiserror 1.0.69",
+ "zeroize",
 ]
 
 [[package]]

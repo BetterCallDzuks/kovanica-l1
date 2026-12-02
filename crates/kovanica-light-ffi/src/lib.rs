@@ -191,8 +191,10 @@ pub fn import_wallet(
     if passphrase.as_str().is_empty() {
         return Err(failed("passphrase is empty"));
     }
-    let seed = kovanica_keystore::seed_from_mnemonic(mnemonic.as_str()).map_err(failed)?;
-    let created = wallet_from_seed(&seed, passphrase.as_str())?;
+    let mut seed = kovanica_keystore::seed_from_mnemonic(mnemonic.as_str()).map_err(failed)?;
+    let created = wallet_from_seed(&seed, passphrase.as_str());
+    seed.zeroize();
+    let created = created?;
     Ok(ImportedWallet {
         address: created.address,
         keystore_json: created.keystore_json,
@@ -718,6 +720,13 @@ fn http_json_rpc(
         None => (clean, "/rpc"),
     };
     let path = if path.is_empty() { "/rpc" } else { path };
+    if host_port.contains('\r')
+        || host_port.contains('\n')
+        || path.contains('\r')
+        || path.contains('\n')
+    {
+        return Err("invalid control characters in rpc endpoint".to_string());
+    }
 
     let (host, port) = if let Some(idx) = host_port.rfind(':') {
         let h = &host_port[..idx];
@@ -769,10 +778,17 @@ fn http_json_rpc(
         .map_err(|e| e.to_string())?;
     stream.flush().map_err(|e| e.to_string())?;
 
+    const MAX_RPC_RESPONSE_BYTES: u64 = 4 * 1024 * 1024;
     let mut response_bytes = Vec::new();
     stream
+        .take(MAX_RPC_RESPONSE_BYTES + 1)
         .read_to_end(&mut response_bytes)
         .map_err(|e| e.to_string())?;
+    if response_bytes.len() as u64 > MAX_RPC_RESPONSE_BYTES {
+        return Err(format!(
+            "rpc response exceeded maximum allowed size ({MAX_RPC_RESPONSE_BYTES} bytes)"
+        ));
+    }
 
     let response_str = String::from_utf8_lossy(&response_bytes);
     let body_str = if let Some(idx) = response_str.find("\r\n\r\n") {
@@ -1195,7 +1211,15 @@ pub fn execute_block_transactions(
     let trimmed = block_json.trim().trim_matches('"');
     let clean_hex = trimmed.trim_start_matches("0x");
 
+    const MAX_BLOCK_BYTES: usize = 4 * 1024 * 1024;
+    if block_json.len() > MAX_BLOCK_BYTES * 2 + 16 {
+        return Err(failed("block payload exceeds maximum allowed size"));
+    }
+
     let block: kovanica_types::block::StatementBlock = if let Ok(bytes) = hex::decode(clean_hex) {
+        if bytes.len() > MAX_BLOCK_BYTES {
+            return Err(failed("decoded block exceeds maximum allowed size"));
+        }
         if let Ok(b) = bincode::deserialize::<kovanica_types::block::StatementBlock>(&bytes) {
             b
         } else if let Ok(h) = serde_json::from_str::<BlockHeader>(&block_json) {
@@ -1306,7 +1330,7 @@ pub fn simulate_local_call(
         Ok(Some(code)) => {
             drop(txn);
             let config = kovanica_execution::ExecutionConfig {
-                gas_limit,
+                gas_limit: gas_limit.min(kovanica_execution::MAX_TX_GAS_LIMIT),
                 memory_limit_pages: kovanica_execution::DEFAULT_CONTRACT_MEMORY_PAGES,
                 gas_hardening_active: false,
             };
@@ -1442,16 +1466,34 @@ pub fn is_local_rpc_server_running() -> bool {
 /// Stop the local embedded mobile RPC server if active.
 #[uniffi::export]
 pub fn stop_local_rpc_server() -> Result<bool, LightFfiError> {
-    let mut guard = LOCAL_RPC_SERVER.lock().map_err(|e| failed(e.to_string()))?;
-    if let Some(mut handle) = guard.take() {
+    // Take handle and release the global mutex BEFORE blocking on connect/join.
+    let taken = {
+        let mut guard = LOCAL_RPC_SERVER.lock().map_err(|e| failed(e.to_string()))?;
+        guard.take()
+    };
+    if let Some(mut handle) = taken {
         LOCAL_RPC_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
-        let _ = std::net::TcpStream::connect(&handle.bind_addr);
+        if let Ok(addr) = handle.bind_addr.parse::<std::net::SocketAddr>() {
+            let _ =
+                std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500));
+        }
         if let Some(join) = handle.join_handle.take() {
             let _ = join.join();
         }
         Ok(true)
     } else {
         Ok(false)
+    }
+}
+
+static LOCAL_RPC_ACTIVE_CONNS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+const MAX_LOCAL_RPC_CONNS: usize = 16;
+
+struct LocalRpcConnGuard;
+impl Drop for LocalRpcConnGuard {
+    fn drop(&mut self) {
+        LOCAL_RPC_ACTIVE_CONNS.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -1476,7 +1518,16 @@ pub fn start_local_rpc_server(
         bind_addr.trim().trim_start_matches("http://").to_string()
     };
 
-    let listener = std::net::TcpListener::bind(&bind_target).map_err(failed)?;
+    let parsed_addr: std::net::SocketAddr = bind_target.parse().map_err(|_| {
+        failed("bind_addr must be a valid loopback SocketAddr (e.g. 127.0.0.1:8545)")
+    })?;
+    if !parsed_addr.ip().is_loopback() {
+        return Err(failed(
+            "local RPC server may only bind to loopback addresses",
+        ));
+    }
+
+    let listener = std::net::TcpListener::bind(parsed_addr).map_err(failed)?;
     let actual_addr = listener.local_addr().map_err(failed)?.to_string();
 
     LOCAL_RPC_RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -1490,8 +1541,16 @@ pub fn start_local_rpc_server(
                     if !LOCAL_RPC_RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
                         break;
                     }
+                    let prev =
+                        LOCAL_RPC_ACTIVE_CONNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    if prev >= MAX_LOCAL_RPC_CONNS {
+                        LOCAL_RPC_ACTIVE_CONNS.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+                        drop(stream);
+                        continue;
+                    }
                     let db_clone = srv_db_path.clone();
                     std::thread::spawn(move || {
+                        let _conn_guard = LocalRpcConnGuard;
                         handle_local_rpc_connection(stream, &db_clone, chain_id);
                     });
                 }
@@ -1542,12 +1601,16 @@ fn handle_local_rpc_connection(mut stream: std::net::TcpStream, db_path: &str, c
                         }
                     }
                 }
+                const MAX_LOCAL_RPC_BODY_BYTES: usize = 1024 * 1024;
+                if content_length > MAX_LOCAL_RPC_BODY_BYTES {
+                    return;
+                }
                 if let Some(hdr_len) = header_end {
-                    if buf.len() >= hdr_len + content_length {
+                    if buf.len() >= hdr_len.saturating_add(content_length) {
                         break;
                     }
                 }
-                if buf.len() > 1024 * 1024 {
+                if buf.len() > MAX_LOCAL_RPC_BODY_BYTES {
                     break;
                 }
             }
@@ -3469,5 +3532,34 @@ mod tests {
         let invalid =
             resolve_dns_seed_peers("invalid.domain.that.does.not.exist.local".to_string(), 8000);
         assert!(invalid.is_err());
+    }
+
+    #[test]
+    fn start_local_rpc_server_rejects_non_loopback_bind_addr() {
+        let dir = tempfile::tempdir().unwrap();
+        let res = start_local_rpc_server(
+            dir.path().to_string_lossy().to_string(),
+            "0.0.0.0:8545".to_string(),
+            2,
+        );
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn http_json_rpc_rejects_crlf_injection() {
+        let res = http_json_rpc(
+            "http://127.0.0.1:8545/rpc\r\nX-Injected: 1",
+            "kovanica_syncStatus",
+            serde_json::json!([]),
+        );
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn execute_block_transactions_rejects_oversized_payload() {
+        let dir = tempfile::tempdir().unwrap();
+        let huge = "a".repeat(8 * 1024 * 1024 + 32);
+        let res = execute_block_transactions(dir.path().to_string_lossy().to_string(), huge, 2);
+        assert!(res.is_err());
     }
 }
