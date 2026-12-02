@@ -84,6 +84,9 @@ pub const TREASURY_TOTAL: u64 = 8_000_000 * ONE_KVNC;
 pub const TREASURY_ANNUAL: u64 = 1_000_000 * ONE_KVNC;
 pub const TREASURY_YEARS: u32 = 8;
 pub const BLOCKS_PER_YEAR: u64 = 31_536_000 / LEADER_INTERVAL_SECS;
+/// Committed blocks per calendar year under Hybrid PoW + GHOSTDAG (`TARGET_BLOCK_MS` = 4 s).
+/// `31_536_000 / 4 = 7_884_000`.
+pub const HYBRID_BLOCKS_PER_YEAR: u64 = 31_536_000 / (TARGET_BLOCK_MS / 1_000);
 pub const MINING_SUBSIDY_BUDGET: u64 =
     TOTAL_SUPPLY - FOUNDER_PREMINE - TREASURY_TOTAL - GENESIS_VALIDATOR_ALLOCATION;
 pub const INITIAL_BLOCK_REWARD: u64 = 5 * ONE_KVNC / 2;
@@ -333,6 +336,7 @@ mod tests {
         );
         assert_eq!(MINING_SUBSIDY_BUDGET_NO_STAKE_82M, 82_000_000 * ONE_KVNC);
         assert_eq!(SUBSIDY_ERA_BLOCKS_NO_STAKE_82M, 8_200_000);
+        assert_eq!(HYBRID_BLOCKS_PER_YEAR, 7_884_000);
     }
 
     #[test]

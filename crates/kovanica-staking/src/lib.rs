@@ -78,11 +78,16 @@ pub use kovanica_params::TREASURY_YEARS;
 /// round is targeted at 4 s, hence 12 s per committed leader.
 pub use kovanica_params::LEADER_INTERVAL_SECS;
 
-/// Number of committed-leader blocks that correspond to one year.
+/// Number of committed-leader blocks that correspond to one year (legacy 12 s cadence).
 ///
-/// Used only for the treasury vesting schedule (tunable later via governance).
+/// Used only for the legacy treasury vesting schedule.
 /// `31_536_000 / 12 = 2_628_000`.
 pub use kovanica_params::BLOCKS_PER_YEAR;
+
+/// Number of committed blocks that correspond to one year under Hybrid PoW + GHOSTDAG (4 s cadence).
+///
+/// Used for the hybrid treasury vesting schedule (`31_536_000 / 4 = 7_884_000`).
+pub use kovanica_params::HYBRID_BLOCKS_PER_YEAR;
 
 /// Mining subsidy budget: everything that is not premine, genesis validator
 /// allocation or treasury.
@@ -370,31 +375,50 @@ impl TreasuryState {
         }
     }
 
-    /// How many full years have elapsed since start_height.
-    fn years_elapsed(&self, current_height: u64) -> u32 {
-        if current_height <= self.start_height {
+    /// How many full years have elapsed since `start_height` under the supplied cadence.
+    fn years_elapsed_with_blocks_per_year(&self, current_height: u64, blocks_per_year: u64) -> u32 {
+        if current_height <= self.start_height || blocks_per_year == 0 {
             return 0;
         }
         let blocks = current_height - self.start_height;
-        let years = (blocks / BLOCKS_PER_YEAR) as u32;
-        years.min(TREASURY_YEARS)
+        (blocks / blocks_per_year).min(TREASURY_YEARS as u64) as u32
     }
 
-    /// Total amount that should be vested at the given committed-leader height.
-    pub fn expected_vested(&self, current_height: u64) -> u64 {
-        let years = self.years_elapsed(current_height);
+    /// Total amount that should be vested at `current_height` for a given `blocks_per_year` cadence.
+    pub fn expected_vested_with_blocks_per_year(
+        &self,
+        current_height: u64,
+        blocks_per_year: u64,
+    ) -> u64 {
+        let years = self.years_elapsed_with_blocks_per_year(current_height, blocks_per_year);
         (years as u64)
             .saturating_mul(TREASURY_ANNUAL)
             .min(TREASURY_TOTAL)
     }
 
-    /// Advance vesting to the given height. Returns the newly vested amount
+    /// Total amount that should be vested at the given committed-leader height (legacy 12 s cadence).
+    pub fn expected_vested(&self, current_height: u64) -> u64 {
+        self.expected_vested_with_blocks_per_year(current_height, BLOCKS_PER_YEAR)
+    }
+
+    /// Advance vesting to `current_height` using the supplied `blocks_per_year` cadence.
+    /// Returns the newly vested amount (which is added to `self.vested`).
+    /// Strictly monotonic: never reduces `self.vested`.
+    pub fn advance_with_blocks_per_year(
+        &mut self,
+        current_height: u64,
+        blocks_per_year: u64,
+    ) -> u64 {
+        let expected = self.expected_vested_with_blocks_per_year(current_height, blocks_per_year);
+        let newly_vested = expected.saturating_sub(self.vested);
+        self.vested = self.vested.max(expected);
+        newly_vested
+    }
+
+    /// Advance vesting to the given height (legacy 12 s cadence). Returns the newly vested amount
     /// (which is added to `self.vested`).
     pub fn advance(&mut self, current_height: u64) -> u64 {
-        let expected = self.expected_vested(current_height);
-        let newly_vested = expected.saturating_sub(self.vested);
-        self.vested = expected;
-        newly_vested
+        self.advance_with_blocks_per_year(current_height, BLOCKS_PER_YEAR)
     }
 
     /// Amount currently available to be claimed by the treasury.
@@ -1783,6 +1807,55 @@ mod tests {
 
         // After 10 years → still capped
         treasury.advance(BLOCKS_PER_YEAR * 10);
+        assert_eq!(treasury.vested, TREASURY_TOTAL);
+    }
+
+    #[test]
+    fn treasury_vests_at_hybrid_4s_cadence() {
+        let addr = Address::default();
+        let mut treasury = TreasuryState::new(addr, 0);
+
+        // Zero blocks_per_year guard must never panic or vest.
+        assert_eq!(treasury.advance_with_blocks_per_year(1_000_000, 0), 0);
+        assert_eq!(treasury.vested, 0);
+
+        // Legacy 12 s year height is only 1/3 of a hybrid 4 s year → still 0 vested.
+        assert_eq!(
+            treasury.advance_with_blocks_per_year(BLOCKS_PER_YEAR, HYBRID_BLOCKS_PER_YEAR),
+            0
+        );
+        assert_eq!(
+            treasury
+                .advance_with_blocks_per_year(HYBRID_BLOCKS_PER_YEAR - 1, HYBRID_BLOCKS_PER_YEAR),
+            0
+        );
+        assert_eq!(treasury.vested, 0);
+
+        // Exactly 1 hybrid year (7,884,000 blocks) → 1M KVNC vested.
+        assert_eq!(
+            treasury.advance_with_blocks_per_year(HYBRID_BLOCKS_PER_YEAR, HYBRID_BLOCKS_PER_YEAR),
+            TREASURY_ANNUAL
+        );
+        assert_eq!(treasury.vested, TREASURY_ANNUAL);
+
+        // Monotonicity: calling with an earlier height never reduces vested balance.
+        assert_eq!(
+            treasury.advance_with_blocks_per_year(100, HYBRID_BLOCKS_PER_YEAR),
+            0
+        );
+        assert_eq!(treasury.vested, TREASURY_ANNUAL);
+
+        // 8 hybrid years → full 8M KVNC cap; 10+ years stays capped.
+        assert_eq!(
+            treasury
+                .advance_with_blocks_per_year(HYBRID_BLOCKS_PER_YEAR * 8, HYBRID_BLOCKS_PER_YEAR),
+            7 * TREASURY_ANNUAL
+        );
+        assert_eq!(treasury.vested, TREASURY_TOTAL);
+        assert_eq!(
+            treasury.advance_with_blocks_per_year(u64::MAX, HYBRID_BLOCKS_PER_YEAR),
+            0
+        );
         assert_eq!(treasury.vested, TREASURY_TOTAL);
     }
 
