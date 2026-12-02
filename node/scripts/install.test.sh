@@ -25,6 +25,14 @@ sha256() {
     fi
 }
 
+# Match install.sh host arch detection so the test suite passes on both x86_64 and aarch64.
+case "$(uname -m)" in
+    x86_64|amd64) ARCH="x86_64" ;;
+    aarch64|arm64) ARCH="aarch64" ;;
+    *) printf 'unsupported test host arch: %s\n' "$(uname -m)" >&2; exit 1 ;;
+esac
+NODE_ARCHIVE="kovanica-node-${ARCH}-linux.tar.gz"
+
 # A throwaway PRO-21 address, never the official treasury: chains 1 and 2 now
 # require the recorded treasury because it is part of the network tag.
 TREASURY="kvncqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqdag"
@@ -43,14 +51,14 @@ esac
 exit 0
 EOF
     chmod +x "$dir/node/kovanica-node"
-    tar -C "$dir/node" -czf "$dir/kovanica-node-x86_64-linux.tar.gz" kovanica-node
+    tar -C "$dir/node" -czf "$dir/$NODE_ARCHIVE" kovanica-node
     printf 'chain_id = 2\ntreasury_address = "%s"\n' "$TREASURY" >"$dir/bundle/genesis_validators.toml"
     printf 'aa\n' >"$dir/bundle/founder_premine.hex"
     [ -n "$extra" ] && printf 'address = "x"\n' >"$dir/bundle/$extra"
     [ -n "$tag_file" ] && printf '%s\n' "$tag_file" >"$dir/bundle/expected-tag"
     tar -C "$dir/bundle" -czf "$dir/$asset" .
     {
-        printf '%s  %s\n' "$(sha256 "$dir/kovanica-node-x86_64-linux.tar.gz")" kovanica-node-x86_64-linux.tar.gz
+        printf '%s  %s\n' "$(sha256 "$dir/$NODE_ARCHIVE")" "$NODE_ARCHIVE"
         printf '%s  %s\n' "$(sha256 "$dir/$asset")" "$asset"
     } >"$dir/SHA256SUMS"
 }
@@ -62,7 +70,7 @@ reseal_bundle() {
     printf '%s\n' "$content" >"$dir/bundle/genesis_validators.toml"
     tar -C "$dir/bundle" -czf "$dir/$asset" .
     {
-        printf '%s  %s\n' "$(sha256 "$dir/kovanica-node-x86_64-linux.tar.gz")" kovanica-node-x86_64-linux.tar.gz
+        printf '%s  %s\n' "$(sha256 "$dir/$NODE_ARCHIVE")" "$NODE_ARCHIVE"
         printf '%s  %s\n' "$(sha256 "$dir/$asset")" "$asset"
     } >"$dir/SHA256SUMS"
 }
