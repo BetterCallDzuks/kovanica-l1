@@ -134,13 +134,15 @@ impl Runtime {
     pub fn new() -> Self {
         // Wasmi engine is deterministic by design. Fuel metering must be
         // enabled at engine level or `Store::set_fuel` refuses to run.
-        // Disable multi-memory (prevents N-memory host OOM) and floating-point
-        // instructions (prevents x86_64 vs ARM64 NaN bit-pattern divergence).
+        // Disable multi-memory (prevents N-memory host OOM).
+        // NOTE(B4): `floats(false)` cannot be enabled unconditionally while
+        // standard Rust `serde`+`bincode` contracts (including `kovanica-vault`)
+        // emit unused `f64` type signatures via `serde::de::Unexpected::Float(f64)`.
+        // Cross-architecture NaN determinism requires a NaN-canonicalizing
+        // instrumentation pass or float-free contract codecs behind an activation gate.
         let mut config = wasmi::Config::default();
         config.consume_fuel(true);
         config.wasm_multi_memory(false);
-        config.floats(false);
-        config.wasm_saturating_float_to_int(false);
         let engine = Engine::new(&config);
         Self { engine }
     }
@@ -1523,18 +1525,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn runtime_rejects_floating_point_bytecode_for_cross_arch_determinism() {
-        let runtime = Runtime::new();
-        // 0 locals, f64.const 0.0 (0x44 + 8 bytes), drop (0x1a), i64.const 0 (0x42 0x00), end (0x0b)
-        let float_body = [0, 0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0x1a, 0x42, 0, 0x0b];
-        let wasm = test_module(&float_body, ModuleOptions::default());
-        assert!(
-            matches!(runtime.compile(&wasm), Err(RuntimeError::Compilation(_))),
-            "floating-point WASM instructions must be rejected for determinism"
-        );
     }
 
     #[test]
