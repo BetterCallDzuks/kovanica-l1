@@ -3858,9 +3858,7 @@ mod snapshot_tests {
                 .save_fee_accounting_state(&txn, &fee_accounting)
                 .unwrap();
             src.state().save_base_fee_per_byte(&txn, 17).unwrap();
-            src.state()
-                .save_session_key(&txn, &session_policy)
-                .unwrap();
+            src.state().save_session_key(&txn, &session_policy).unwrap();
             src.state()
                 .save_storage_deposit(&txn, &contract, 4096, 409_600_000)
                 .unwrap();
