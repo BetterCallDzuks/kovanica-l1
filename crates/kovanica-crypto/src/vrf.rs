@@ -101,7 +101,7 @@ impl VRFKeyPair {
 
     /// Get the secret key as ecvrf VrfSk (for proving)
     pub fn secret_key(&self) -> VrfSk {
-        VrfSk::from_bytes(self.secret.as_slice()).expect("valid secret key")
+        VrfSk::from_bytes(&self.secret).expect("valid secret key")
     }
 
     /// Get the public key as ecvrf VrfPk (for verification)
