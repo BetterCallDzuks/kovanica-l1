@@ -593,25 +593,75 @@ impl Mempool {
         }
 
         // Capacity: only evict strictly cheaper entries from other senders.
+        // Plan the eviction set in a read-only pass first so a rejected
+        // transaction never partially purges lower-fee transactions.
         let freed = replaces
             .and_then(|h| state.by_hash.get(&h))
             .map_or(0, |e| e.size);
-        while state.total_size - freed + size > self.config.max_mempool_size {
-            let Some((lowest_rate, victim)) = state.lowest_queued() else {
-                return Err(MempoolError::Full);
-            };
-            let victim_sender = state.by_hash[&victim].tx.sender;
-            if lowest_rate >= fee_rate || victim_sender == tx.sender {
+        let needed_after_replace = state.total_size.saturating_sub(freed).saturating_add(size);
+        if needed_after_replace > self.config.max_mempool_size {
+            let deficit = needed_after_replace - self.config.max_mempool_size;
+            let mut planned_freed: usize = 0;
+            let mut planned_victims: Vec<(Address, u64, Hash, u64)> = Vec::new();
+            let mut evicted_senders: HashMap<Address, u64> = HashMap::new();
+
+            'plan: for (&rate, queue) in &state.by_fee_rate {
+                if rate >= fee_rate {
+                    break;
+                }
+                for &victim in queue {
+                    let Some(entry) = state.by_hash.get(&victim) else {
+                        continue;
+                    };
+                    let victim_sender = entry.tx.sender;
+                    if victim_sender == tx.sender {
+                        continue;
+                    }
+                    let victim_nonce = entry.tx.nonce;
+                    if let Some(&already_from) = evicted_senders.get(&victim_sender) {
+                        if victim_nonce >= already_from {
+                            continue;
+                        }
+                    }
+                    let tail_bytes: usize = state
+                        .by_sender
+                        .get(&victim_sender)
+                        .map(|nonces| {
+                            let upper = evicted_senders
+                                .get(&victim_sender)
+                                .copied()
+                                .unwrap_or(u64::MAX);
+                            nonces
+                                .range(victim_nonce..upper)
+                                .filter_map(|(_, h)| state.by_hash.get(h))
+                                .map(|e| e.size)
+                                .sum()
+                        })
+                        .unwrap_or(0);
+                    evicted_senders.insert(victim_sender, victim_nonce);
+                    planned_victims.push((victim_sender, victim_nonce, victim, rate));
+                    planned_freed = planned_freed.saturating_add(tail_bytes);
+                    if planned_freed >= deficit {
+                        break 'plan;
+                    }
+                }
+            }
+
+            if planned_freed < deficit {
                 return Err(MempoolError::Full);
             }
-            let victim_nonce = state.by_hash[&victim].tx.nonce;
-            let evicted = state.remove_sender_from(&victim_sender, victim_nonce);
-            warn!(
-                %victim,
-                fee_rate = lowest_rate,
-                evicted,
-                "evicted lower fee-rate transaction(s) from full mempool"
-            );
+
+            for (victim_sender, victim_nonce, victim, lowest_rate) in planned_victims {
+                let evicted = state.remove_sender_from(&victim_sender, victim_nonce);
+                if evicted > 0 {
+                    warn!(
+                        %victim,
+                        fee_rate = lowest_rate,
+                        evicted,
+                        "evicted lower fee-rate transaction(s) from full mempool"
+                    );
+                }
+            }
         }
 
         if let Some(old) = replaces {
@@ -631,35 +681,9 @@ impl Mempool {
         Ok(())
     }
 
-    /// Take up to `max_txs` transactions for a block proposal.
-    ///
-    /// Highest fee rate first, but a sender's transactions are only ever
-    /// returned in nonce order and without gaps. Returned transactions move to
-    /// *in flight*: they stay tracked (and keep their nonces reserved) until
-    /// [`Mempool::remove_committed_transactions`] removes them, or go back to
-    /// the queue after [`MempoolConfig::in_flight_timeout`]. Nothing that is
-    /// not returned is lost.
-    pub fn get_next_transactions(&self, max_txs: usize) -> Vec<Transaction> {
-        let now = Instant::now();
-        let mut state = self.state.lock();
-        let requeued = state.requeue_stale(now, self.config.in_flight_timeout);
-        if requeued > 0 {
-            info!(requeued, "re-queued uncommitted in-flight transactions");
-        }
-
-        // Debug: log mempool state
-        info!(
-            total_txs = state.by_hash.len(),
-            queued_txs = state.by_fee_rate.values().map(|q| q.len()).sum::<usize>(),
-            in_flight_txs = state
-                .by_hash
-                .values()
-                .filter(|e| e.in_flight_since.is_some())
-                .count(),
-            senders = state.by_sender.len(),
-            "get_next_transactions called"
-        );
-
+    /// Select up to `max_txs` queued transactions in priority/nonce order without
+    /// mutating pool state.
+    fn select_next_hashes(state: &PoolState, max_txs: usize) -> Vec<Hash> {
         // Per sender: the queued run that directly follows any in-flight
         // prefix, in nonce order.
         let mut runs: HashMap<Address, VecDeque<Hash>> = HashMap::new();
@@ -719,7 +743,7 @@ impl Mempool {
         let mut heap: BinaryHeap<Priority> = runs
             .values()
             .filter_map(|run| run.front())
-            .map(|h| key(&state, h))
+            .map(|h| key(state, h))
             .collect();
         let mut selected = Vec::new();
         while selected.len() < max_txs {
@@ -730,10 +754,59 @@ impl Mempool {
             if let Some(run) = runs.get_mut(&Address(sender)) {
                 run.pop_front();
                 if let Some(next) = run.front() {
-                    heap.push(key(&state, next));
+                    heap.push(key(state, next));
                 }
             }
         }
+        selected
+    }
+
+    /// Preview up to `max_txs` transactions for read-only work templates (e.g.
+    /// `kovanica_getWork`) WITHOUT dequeuing or marking them `in_flight`.
+    pub fn peek_next_transactions(&self, max_txs: usize) -> Vec<Transaction> {
+        let now = Instant::now();
+        let mut state = self.state.lock();
+        let requeued = state.requeue_stale(now, self.config.in_flight_timeout);
+        if requeued > 0 {
+            info!(requeued, "re-queued uncommitted in-flight transactions");
+        }
+        let selected = Self::select_next_hashes(&state, max_txs);
+        selected
+            .into_iter()
+            .filter_map(|hash| state.by_hash.get(&hash).map(|e| e.tx.clone()))
+            .collect()
+    }
+
+    /// Take up to `max_txs` transactions for a block proposal.
+    ///
+    /// Highest fee rate first, but a sender's transactions are only ever
+    /// returned in nonce order and without gaps. Returned transactions move to
+    /// *in flight*: they stay tracked (and keep their nonces reserved) until
+    /// [`Mempool::remove_committed_transactions`] removes them, or go back to
+    /// the queue after [`MempoolConfig::in_flight_timeout`]. Nothing that is
+    /// not returned is lost.
+    pub fn get_next_transactions(&self, max_txs: usize) -> Vec<Transaction> {
+        let now = Instant::now();
+        let mut state = self.state.lock();
+        let requeued = state.requeue_stale(now, self.config.in_flight_timeout);
+        if requeued > 0 {
+            info!(requeued, "re-queued uncommitted in-flight transactions");
+        }
+
+        // Debug: log mempool state
+        info!(
+            total_txs = state.by_hash.len(),
+            queued_txs = state.by_fee_rate.values().map(|q| q.len()).sum::<usize>(),
+            in_flight_txs = state
+                .by_hash
+                .values()
+                .filter(|e| e.in_flight_since.is_some())
+                .count(),
+            senders = state.by_sender.len(),
+            "get_next_transactions called"
+        );
+
+        let selected = Self::select_next_hashes(&state, max_txs);
 
         let mut result = Vec::with_capacity(selected.len());
         for hash in selected {

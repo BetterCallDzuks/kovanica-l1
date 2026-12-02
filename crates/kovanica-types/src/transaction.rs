@@ -115,6 +115,7 @@ pub enum TransactionKind {
         /// Ed25519 signature by `fee_payer` over `Transaction::sponsor_signing_hash`.
         fee_payer_signature: Signature,
         /// Inner transaction kind (must not be nested `Sponsored`).
+        #[serde(deserialize_with = "deserialize_sponsored_inner")]
         inner: Box<TransactionKind>,
     },
     /// Register or update a scoped temporary session key policy (Wave C).
@@ -127,6 +128,48 @@ pub enum TransactionKind {
         /// 32-byte session public key to revoke.
         session_pubkey: [u8; 32],
     },
+}
+
+/// Reject nested `TransactionKind::Sponsored` during deserialization so an
+/// attacker cannot trigger unbounded recursion / stack overflow via deeply
+/// nested bincode or JSON payloads.
+fn deserialize_sponsored_inner<'de, D>(deserializer: D) -> Result<Box<TransactionKind>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use std::cell::Cell;
+
+    thread_local! {
+        static SPONSORED_DEPTH: Cell<usize> = const { Cell::new(0) };
+    }
+
+    struct DepthGuard;
+    impl Drop for DepthGuard {
+        fn drop(&mut self) {
+            SPONSORED_DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
+        }
+    }
+
+    let depth = SPONSORED_DEPTH.with(|d| {
+        let next = d.get().saturating_add(1);
+        d.set(next);
+        next
+    });
+    let _guard = DepthGuard;
+
+    if depth > 1 {
+        return Err(serde::de::Error::custom(
+            "nested Sponsored transactions are not permitted",
+        ));
+    }
+
+    let inner = TransactionKind::deserialize(deserializer)?;
+    if matches!(inner, TransactionKind::Sponsored { .. }) {
+        return Err(serde::de::Error::custom(
+            "nested Sponsored transactions are not permitted",
+        ));
+    }
+    Ok(Box::new(inner))
 }
 
 /// One action inside [`TransactionKind::Batch`].
@@ -791,5 +834,49 @@ mod tests {
         );
         assert_ne!(b1, b2, "spent_atoms must be covered by signing payload");
         assert_ne!(b1, b3, "revoked must be covered by signing payload");
+    }
+
+    #[test]
+    fn nested_sponsored_bincode_rejected_during_deserialization() {
+        // Construct a single-level Sponsored wire payload and nest it 64 times
+        // to simulate a hostile bincode recursion DoS payload.
+        let mut payload = bincode::serialize(&TransactionKind::Transfer {
+            to: Address([9u8; 32]),
+            amount: 1,
+        })
+        .expect("serialize inner transfer");
+
+        // Serialize one Sponsored wrapper with a known placeholder inner to
+        // extract the exact bincode prefix (variant tag + fee_payer + signature).
+        let sample_inner = TransactionKind::Transfer {
+            to: Address([9u8; 32]),
+            amount: 1,
+        };
+        let sample_inner_bytes = bincode::serialize(&sample_inner).expect("serialize sample");
+        let sample_wrapped = bincode::serialize(&TransactionKind::Sponsored {
+            fee_payer: Address([2u8; 32]),
+            fee_payer_signature: Signature([3u8; 64]),
+            inner: Box::new(sample_inner),
+        })
+        .expect("serialize sample sponsored");
+        let prefix = &sample_wrapped[..sample_wrapped.len() - sample_inner_bytes.len()];
+
+        // 1 level of Sponsored must deserialize cleanly.
+        let mut one_level = Vec::with_capacity(prefix.len() + payload.len());
+        one_level.extend_from_slice(prefix);
+        one_level.extend_from_slice(&payload);
+        assert!(bincode::deserialize::<TransactionKind>(&one_level).is_ok());
+
+        // 64 nested levels must be rejected immediately without stack overflow.
+        for _ in 0..64 {
+            let mut next = Vec::with_capacity(prefix.len() + payload.len());
+            next.extend_from_slice(prefix);
+            next.extend_from_slice(&payload);
+            payload = next;
+        }
+        assert!(
+            bincode::deserialize::<TransactionKind>(&payload).is_err(),
+            "deeply nested Sponsored bincode payload must fail deserialization"
+        );
     }
 }

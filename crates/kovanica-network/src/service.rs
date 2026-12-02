@@ -1990,12 +1990,12 @@ impl NetworkService {
         }
     }
 
-    /// Disconnect a peer and evict it from the Kademlia routing table so the
-    /// swarm stops redialing it.
+    /// Disconnect a peer, ban ONLY its verified socket IP, and evict it from
+    /// the Kademlia routing table so the swarm stops redialing it.
     fn ban_peer(&self, peer: PeerId) {
         lock(&self.ping_failures).remove(&peer);
         lock(&self.invalid_block_failures).remove(&peer);
-        lock(&self.peer_ips).remove(&peer);
+        let verified_ip = lock(&self.peer_ips).remove(&peer);
         lock(&self.reported_tip).remove(&peer);
         let known: Vec<Multiaddr> = lock(&self.peer_addresses).remove(&peer).unwrap_or_default();
 
@@ -2003,11 +2003,12 @@ impl NetworkService {
         if swarm.disconnect_peer_id(peer).is_err() {
             debug!(%peer, "peer was already disconnected");
         }
-        for addr in &known {
-            if let Some(ip) = crate::peer_scorer::extract_ip(addr) {
-                self.peer_scorer
-                    .ban(ip, self.config.peer_scorer.ban_duration);
-            }
+        // Only ban the peer's verified transport IP — never self-reported
+        // `Identify` / Kademlia `peer_addresses`, which an attacker could spoof
+        // to ban honest bootnodes or miners.
+        if let Some(ip) = verified_ip {
+            self.peer_scorer
+                .ban(ip, self.config.peer_scorer.ban_duration);
         }
         let kad = &mut swarm.behaviour_mut().kad;
         if known.is_empty() {
