@@ -143,6 +143,7 @@ impl Runtime {
         let mut config = wasmi::Config::default();
         config.consume_fuel(true);
         config.wasm_multi_memory(false);
+        config.enforced_limits(wasmi::EnforcedLimits::strict());
         let engine = Engine::new(&config);
         Self { engine }
     }
@@ -670,14 +671,32 @@ fn build_linker<'a>(engine: &Engine) -> Result<Linker<ExecState<'a>>, RuntimeErr
                                      out_ptr: i32,
                                      out_cap: i32|
      -> Result<i32, wasmi::Error> {
-        charge_host_gas(
-            &mut caller,
-            kovanica_fee::HOST_STORAGE_GET_BASE_GAS + kovanica_fee::HOST_STORAGE_GET_PER_CALL_GAS,
-        )?;
+        if kl < 0 {
+            return Err(wasmi::Error::new("negative guest slice length"));
+        }
+        let key_chunks = if kl == 0 {
+            0
+        } else {
+            (kl as usize).div_ceil(32)
+        };
+        let key_cost = kovanica_fee::HOST_STORAGE_GET_BASE_GAS
+            .saturating_add(kovanica_fee::HOST_STORAGE_GET_PER_CALL_GAS)
+            .saturating_add(
+                kovanica_fee::HOST_STORAGE_GET_PER_32_BYTES_GAS.saturating_mul(key_chunks as u64),
+            );
+        charge_host_gas(&mut caller, key_cost)?;
         let key = read_guest(&caller, kp, kl)?;
         let Some(value) = caller.data().host.storage_get(&key) else {
             return Ok(-1);
         };
+        let val_chunks = if value.is_empty() {
+            0
+        } else {
+            value.len().div_ceil(32)
+        };
+        let val_cost =
+            kovanica_fee::HOST_STORAGE_GET_PER_32_BYTES_GAS.saturating_mul(val_chunks as u64);
+        charge_host_gas(&mut caller, val_cost)?;
         if out_cap == 0 {
             // Note: a stored zero-length value also reports 0 here and is
             // therefore indistinguishable from "absent"; kovanica contracts
@@ -687,14 +706,6 @@ fn build_linker<'a>(engine: &Engine) -> Result<Linker<ExecState<'a>>, RuntimeErr
         if out_cap < 0 || value.len() > out_cap as usize {
             return Ok(-2);
         }
-        let chunks = if value.is_empty() {
-            0
-        } else {
-            value.len().div_ceil(32)
-        };
-        let per_byte =
-            kovanica_fee::HOST_STORAGE_GET_PER_32_BYTES_GAS.saturating_mul(chunks as u64);
-        charge_host_gas(&mut caller, per_byte)?;
         write_guest(&mut caller, out_ptr, &value)?;
         Ok(value.len() as i32)
     });
@@ -714,10 +725,11 @@ fn build_linker<'a>(engine: &Engine) -> Result<Linker<ExecState<'a>>, RuntimeErr
         if kl < 0 || vl < 0 {
             return Err(wasmi::Error::new("negative guest slice length"));
         }
-        let chunks = if vl == 0 {
+        let total_bytes = (kl as usize).saturating_add(vl as usize);
+        let chunks = if total_bytes == 0 {
             0
         } else {
-            (vl as usize).div_ceil(32)
+            total_bytes.div_ceil(32)
         };
         let cost = kovanica_fee::HOST_STORAGE_SET_BASE_GAS
             .saturating_add(kovanica_fee::HOST_STORAGE_SET_PER_CALL_GAS)
@@ -774,7 +786,21 @@ fn build_linker<'a>(engine: &Engine) -> Result<Linker<ExecState<'a>>, RuntimeErr
                                        out_ptr: i32,
                                        out_cap: i32|
      -> Result<i32, wasmi::Error> {
-        charge_host_gas(&mut caller, kovanica_fee::GAS_KOVANICA_CALL_CONTRACT)?;
+        if ml < 0 || al < 0 {
+            return Err(wasmi::Error::new("negative guest slice length"));
+        }
+        let input_bytes = (ml as usize).saturating_add(al as usize);
+        let input_chunks = if input_bytes == 0 {
+            0
+        } else {
+            input_bytes.div_ceil(32)
+        };
+        let cpi_base_cost = kovanica_fee::GAS_KOVANICA_CALL_CONTRACT
+            .saturating_add(kovanica_fee::CALL_BASE_GAS)
+            .saturating_add(
+                kovanica_fee::HOST_STORAGE_SET_PER_32_BYTES_GAS.saturating_mul(input_chunks as u64),
+            );
+        charge_host_gas(&mut caller, cpi_base_cost)?;
         if value < 0 {
             return Ok(pack_contract_error(
                 kovanica_common::ContractError::Overflow,
@@ -794,6 +820,14 @@ fn build_linker<'a>(engine: &Engine) -> Result<Linker<ExecState<'a>>, RuntimeErr
             .call_contract(&target, method, &args, value as u128)
         {
             Ok(ret) => {
+                let ret_chunks = if ret.is_empty() {
+                    0
+                } else {
+                    ret.len().div_ceil(32)
+                };
+                let ret_cost = kovanica_fee::HOST_STORAGE_GET_PER_32_BYTES_GAS
+                    .saturating_mul(ret_chunks as u64);
+                charge_host_gas(&mut caller, ret_cost)?;
                 if out_cap == 0 {
                     return Ok(i32::try_from(ret.len()).unwrap_or(-1));
                 }
@@ -1545,6 +1579,343 @@ mod tests {
                 Err(RuntimeError::Compilation(_))
             ),
             "multi-memory WASM modules must be rejected"
+        );
+    }
+
+    #[test]
+    fn runtime_enforced_limits_rejects_excessive_globals() {
+        let runtime = Runtime::new();
+        // EnforcedLimits::strict() caps globals at 1,000. Build a valid WASM
+        // Global section declaring 1,001 immutable i32 globals (0).
+        let mut globals = Vec::new();
+        append_u32(&mut globals, 1_001);
+        for _ in 0..1_001 {
+            globals.extend([0x7f, 0x00, 0x41, 0x00, 0x0b]); // i32 const 0
+        }
+        let mut wasm = b"\0asm\x01\0\0\0".to_vec();
+        append_section(&mut wasm, 6, &globals);
+        assert!(
+            matches!(runtime.compile(&wasm), Err(RuntimeError::Compilation(_))),
+            "modules exceeding EnforcedLimits::strict() max_globals must be rejected"
+        );
+    }
+
+    struct MeteringHost {
+        stored_value: Option<Vec<u8>>,
+        cpi_return: Vec<u8>,
+    }
+
+    impl Host for MeteringHost {
+        fn caller(&self) -> Address {
+            [0x11; 32]
+        }
+        fn contract_address(&self) -> Address {
+            [0x22; 32]
+        }
+        fn block_height(&self) -> u64 {
+            1
+        }
+        fn timestamp(&self) -> u64 {
+            1
+        }
+        fn balance_of(&self, _addr: &Address) -> u128 {
+            0
+        }
+        fn transfer(
+            &mut self,
+            _from: &Address,
+            _to: &Address,
+            _amount: u128,
+        ) -> kovanica_common::ContractResult<()> {
+            Ok(())
+        }
+        fn emit_event(&mut self, _topic: &[u8], _data: &[u8]) {}
+        fn storage_get(&self, _key: &[u8]) -> Option<Vec<u8>> {
+            self.stored_value.clone()
+        }
+        fn storage_set(&mut self, _key: &[u8], _value: &[u8]) {}
+        fn call_contract(
+            &mut self,
+            _target: &Address,
+            _method: &str,
+            _args: &[u8],
+            _value: u128,
+        ) -> kovanica_common::ContractResult<Vec<u8>> {
+            Ok(self.cpi_return.clone())
+        }
+    }
+
+    fn host_import_module(import_name: &str, import_sig: &[u8], entry_body: &[u8]) -> Vec<u8> {
+        let mut wasm = b"\0asm\x01\0\0\0".to_vec();
+        // Types: 0=entry (i32,i32)->i64, 1=alloc (i32)->i32, 2=dealloc (i32,i32)->(), 3=import
+        let mut types = vec![4];
+        types.extend([0x60, 2, 0x7f, 0x7f, 1, 0x7e]);
+        types.extend([0x60, 1, 0x7f, 1, 0x7f]);
+        types.extend([0x60, 2, 0x7f, 0x7f, 0]);
+        types.extend(import_sig);
+        append_section(&mut wasm, 1, &types);
+
+        let mut imports = vec![1];
+        append_name(&mut imports, "env");
+        append_name(&mut imports, import_name);
+        imports.extend([0, 3]);
+        append_section(&mut wasm, 2, &imports);
+
+        append_section(&mut wasm, 3, &[3, 1, 2, 0]);
+        append_section(&mut wasm, 5, &[1, 0, 1]); // 1 memory, min 1 page
+
+        let mut exports = Vec::new();
+        append_u32(&mut exports, 4);
+        append_name(&mut exports, "memory");
+        exports.extend([2, 0]);
+        append_name(&mut exports, "kovanica_alloc");
+        exports.extend([0, 1]);
+        append_name(&mut exports, "kovanica_dealloc");
+        exports.extend([0, 2]);
+        append_name(&mut exports, "entry");
+        exports.extend([0, 3]);
+        append_section(&mut wasm, 7, &exports);
+
+        let mut alloc_body = vec![0, 0x41];
+        append_i32(&mut alloc_body, 64);
+        alloc_body.push(0x0b);
+        let dealloc_body = [0, 0x0b];
+        let mut code = vec![3];
+        for body in [&alloc_body[..], &dealloc_body[..], entry_body] {
+            append_u32(&mut code, body.len() as u32);
+            code.extend(body);
+        }
+        append_section(&mut wasm, 10, &code);
+        wasm
+    }
+
+    #[test]
+    fn storage_get_charges_key_length_and_probe_value_bytes() {
+        let runtime = Runtime::new();
+        let sig = [0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f]; // (i32,i32,i32,i32)->i32
+
+        let build_probe = |key_len: i32| {
+            let mut body = vec![0, 0x41, 0, 0x41];
+            append_i32(&mut body, key_len);
+            body.extend([0x41, 0, 0x41, 0]); // out_ptr=0, out_cap=0 (size probe)
+            body.extend([0x10, 0, 0x1a, 0x42, 0, 0x0b]); // call 0; drop; return 0
+            host_import_module("kovanica_storage_get", &sig, &body)
+        };
+
+        let cfg = ExecutionConfig {
+            gas_limit: 500_000,
+            memory_limit_pages: 2,
+            gas_hardening_active: true,
+        };
+
+        // 1. Key length charging (absent value): 1024-byte key costs more than 4-byte key.
+        let mut gas_small_key = 0;
+        let m_small = runtime.compile(&build_probe(4)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_small_key,
+            )
+            .unwrap();
+
+        let mut gas_large_key = 0;
+        let m_large = runtime.compile(&build_probe(1024)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_large,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_large_key,
+            )
+            .unwrap();
+        assert!(
+            gas_large_key > gas_small_key,
+            "1024-byte key ({gas_large_key}) must cost more gas than 4-byte key ({gas_small_key})"
+        );
+
+        // 2. out_cap == 0 probe must charge per-32-byte value read gas.
+        let mut gas_small_val = 0;
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: Some(vec![0xAA; 4]),
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_small_val,
+            )
+            .unwrap();
+
+        let mut gas_large_val = 0;
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: Some(vec![0xAA; 4096]),
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_large_val,
+            )
+            .unwrap();
+        assert!(
+            gas_large_val > gas_small_val,
+            "out_cap==0 probe on 4096B value ({gas_large_val}) must cost more than 4B ({gas_small_val})"
+        );
+    }
+
+    #[test]
+    fn storage_set_charges_key_length_bytes() {
+        let runtime = Runtime::new();
+        let sig = [0x60, 4, 0x7f, 0x7f, 0x7f, 0x7f, 1, 0x7f]; // (i32,i32,i32,i32)->i32
+
+        let build_set = |key_len: i32| {
+            let mut body = vec![0, 0x41, 0, 0x41];
+            append_i32(&mut body, key_len);
+            body.extend([0x41, 0, 0x41, 4]); // vp=0, vl=4
+            body.extend([0x10, 0, 0x1a, 0x42, 0, 0x0b]);
+            host_import_module("kovanica_storage_set", &sig, &body)
+        };
+
+        let cfg = ExecutionConfig {
+            gas_limit: 500_000,
+            memory_limit_pages: 2,
+            gas_hardening_active: true,
+        };
+
+        let mut gas_small = 0;
+        let m_small = runtime.compile(&build_set(4)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_small,
+            )
+            .unwrap();
+
+        let mut gas_large = 0;
+        let m_large = runtime.compile(&build_set(2048)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_large,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: Vec::new(),
+                },
+                &mut gas_large,
+            )
+            .unwrap();
+        assert!(
+            gas_large > gas_small,
+            "storage_set with 2048B key ({gas_large}) must cost more than 4B key ({gas_small})"
+        );
+    }
+
+    #[test]
+    fn call_contract_charges_input_and_return_bytes() {
+        let runtime = Runtime::new();
+        // (tp, tl, mp, ml, ap, al: i32, value: i64, out_ptr, out_cap: i32) -> i32
+        let sig = [
+            0x60, 9, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7e, 0x7f, 0x7f, 1, 0x7f,
+        ];
+
+        let build_cpi = |args_len: i32| {
+            let mut body = vec![0];
+            body.extend([0x41, 0, 0x41, 32]); // tp=0, tl=32
+            body.extend([0x41, 32, 0x41, 0]); // mp=32, ml=0 (empty utf-8)
+            body.extend([0x41, 64, 0x41]);
+            append_i32(&mut body, args_len); // ap=64, al=args_len
+            body.extend([0x42, 0]); // value=0i64
+            body.extend([0x41, 0, 0x41, 0]); // out_ptr=0, out_cap=0
+            body.extend([0x10, 0, 0x1a, 0x42, 0, 0x0b]);
+            host_import_module("kovanica_call_contract", &sig, &body)
+        };
+
+        let cfg = ExecutionConfig {
+            gas_limit: 500_000,
+            memory_limit_pages: 2,
+            gas_hardening_active: true,
+        };
+
+        let mut gas_small_args = 0;
+        let m_small = runtime.compile(&build_cpi(4)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: vec![1u8; 4],
+                },
+                &mut gas_small_args,
+            )
+            .unwrap();
+
+        let mut gas_large_args = 0;
+        let m_large = runtime.compile(&build_cpi(2048)).unwrap();
+        runtime
+            .execute_with_gas(
+                &m_large,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: vec![1u8; 4],
+                },
+                &mut gas_large_args,
+            )
+            .unwrap();
+        assert!(
+            gas_large_args > gas_small_args,
+            "CPI with 2048B args ({gas_large_args}) must cost more than 4B ({gas_small_args})"
+        );
+
+        let mut gas_large_ret = 0;
+        runtime
+            .execute_with_gas(
+                &m_small,
+                "entry",
+                &[],
+                &cfg,
+                &mut MeteringHost {
+                    stored_value: None,
+                    cpi_return: vec![1u8; 4096],
+                },
+                &mut gas_large_ret,
+            )
+            .unwrap();
+        assert!(
+            gas_large_ret > gas_small_args,
+            "CPI returning 4096B ({gas_large_ret}) must cost more than 4B ({gas_small_args})"
         );
     }
 }
