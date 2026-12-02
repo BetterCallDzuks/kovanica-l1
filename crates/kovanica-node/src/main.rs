@@ -7471,7 +7471,7 @@ mod tests {
     #[test]
     fn mysticghost_multi_wave_replay_is_not_truncated_by_newer_last_committed() {
         let make_block =
-            |author: u16, round: u64, parents: Vec<kovanica_types::block::BlockRef>| {
+            |author: u16, round: u64, parents: Vec<kovanica_types::block::BlockReference>| {
                 let digest = StatementBlock::compute_digest(author, round, &parents, &[]);
                 StatementBlock {
                     author,
@@ -7484,9 +7484,9 @@ mod tests {
                     merkle_root: Default::default(),
                 }
             };
-        let to_ref = |b: &StatementBlock| kovanica_types::block::BlockRef {
-            round: b.round,
+        let to_ref = |b: &StatementBlock| kovanica_types::block::BlockReference {
             author: b.author,
+            round: b.round,
             digest: b.digest,
         };
 
