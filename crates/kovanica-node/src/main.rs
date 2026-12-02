@@ -5415,11 +5415,10 @@ impl BlockManagerTrait for NodeBlockManager {
 /// This mirrors the live committer's `get_previous_tips`; both places must
 /// stay consistent.
 ///
-// TODO(#34): replay currently stops using the *global* `last_committed` in the
-// mergeset walk, so recovery of an older sub-DAG can be truncated by a newer
-// commit. Review whether replay should pass an explicit stop-round (the
-// sub-DAG's own leader) instead; leave behaviour unchanged until that is
-// clear to avoid destabilising recovery.
+/// Each wave's mergeset stops at `DagStore::committed_before(leader_round)`
+/// (decided leaders strictly below this wave's round and their histories),
+/// not global `last_committed`, so newer persisted commits never truncate
+/// older sub-DAGs during crash recovery.
 fn recover_committed_subdags(
     dag_store: &DagStore,
     use_mysticghost: bool,
@@ -5428,14 +5427,14 @@ fn recover_committed_subdags(
     let rounds = dag_store.get_decided_rounds(u64::MAX)?;
     let mut subdags = Vec::new();
 
-    // Pre-compute all decided leaders for previous tips
-    let mut all_previous_tips = Vec::new();
+    // Pre-compute all decided leaders with their round for previous-tips filtering
+    let mut all_previous_tips: Vec<(Round, Hash)> = Vec::new();
     for round in &rounds {
         let leaders = dag_store.get_decided_leaders(*round)?;
         for leader_hash in leaders {
             if let Ok(block) = dag_store.get_block(&leader_hash) {
                 if block.round == *round && block.digest == leader_hash {
-                    all_previous_tips.push(leader_hash);
+                    all_previous_tips.push((*round, leader_hash));
                 }
             }
         }
@@ -5459,10 +5458,10 @@ fn recover_committed_subdags(
             }
 
             if use_mysticghost {
-                // Previous tips must be the decided leaders that are neither
-                // this leader nor ancestors of it. This mirrors the live
-                // committer's `get_previous_tips` filter so restart recovery
-                // produces the same committed sub-DAG as first-time commit.
+                // Previous tips are decided leaders from earlier rounds that are
+                // neither this leader nor ancestors of it. Filtering `r < round`
+                // mirrors live commit semantics so later decided waves never leak
+                // into an earlier wave's replay.
                 let ancestors: std::collections::HashSet<Hash> = dag_store
                     .get_ancestors(&leader_hash, 0)?
                     .into_iter()
@@ -5470,7 +5469,8 @@ fn recover_committed_subdags(
                 let previous_tips: Vec<Hash> = all_previous_tips
                     .iter()
                     .copied()
-                    .filter(|h| *h != leader_hash && !ancestors.contains(h))
+                    .filter(|(r, h)| *r < round && *h != leader_hash && !ancestors.contains(h))
+                    .map(|(_, h)| h)
                     .collect();
                 let subdag = recover_committed_subdag_mysticghost(
                     dag_store,
@@ -6305,9 +6305,10 @@ const NODE_IDENTITY_FILE: &str = "p2p_node.key";
 /// is worse than not starting. Only a non-validator node with no key
 /// configured gets an ephemeral identity (it never signs consensus messages).
 ///
-// TODO(#35): the seed should live in an external signer; the
-// `Signer` abstraction is owned by consensus. Until then the seed file must
-// be `0600` and is zeroized after parsing.
+/// Under Hybrid PoW + GHOSTDAG (ADR 0003, chains 1 & 2) there are no PoS
+/// consensus validators (`run_validator = false`). On legacy/devnet chains,
+/// key files must be `0600`/`0400`, raw seed bytes are zeroized after parsing,
+/// and `SigningKey` zeroizes on drop.
 fn load_validator_key(path: Option<&str>, run_validator: bool) -> Result<(SigningKey, PublicKey)> {
     match path {
         Some(path) => {
@@ -7465,6 +7466,76 @@ mod tests {
         assert_eq!(recovered.len(), 1);
         assert_eq!(recovered[0].leader.digest, digest);
         assert_eq!(recovered[0].blocks.len(), 1);
+    }
+
+    #[test]
+    fn mysticghost_multi_wave_replay_is_not_truncated_by_newer_last_committed() {
+        let make_block =
+            |author: u16, round: u64, parents: Vec<kovanica_types::block::BlockRef>| {
+                let digest = StatementBlock::compute_digest(author, round, &parents, &[]);
+                StatementBlock {
+                    author,
+                    round,
+                    parents,
+                    transactions: Vec::new(),
+                    statements: Vec::new(),
+                    signature: Signature([0; 64]),
+                    digest,
+                    merkle_root: Default::default(),
+                }
+            };
+        let to_ref = |b: &StatementBlock| kovanica_types::block::BlockRef {
+            round: b.round,
+            author: b.author,
+            digest: b.digest,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(dir.path().join("dag_multi_wave.redb")).unwrap();
+        let dag = DagStore::new(storage).unwrap();
+
+        // Wave 1 (round 3): genesis (r0) -> w1_a, w1_b (r1) -> leader1 (r3)
+        let genesis = make_block(0, 0, Vec::new());
+        let w1_a = make_block(0, 1, vec![to_ref(&genesis)]);
+        let w1_b = make_block(1, 1, vec![to_ref(&genesis)]);
+        let leader1 = make_block(0, 3, vec![to_ref(&w1_a), to_ref(&w1_b)]);
+
+        // Wave 2 (round 6): w2_a (r4 -> leader1) -> leader2 (r6)
+        let w2_a = make_block(1, 4, vec![to_ref(&leader1)]);
+        let leader2 = make_block(0, 6, vec![to_ref(&w2_a)]);
+
+        for blk in [&genesis, &w1_a, &w1_b, &leader1, &w2_a, &leader2] {
+            dag.put_block(blk).unwrap();
+        }
+        // Persist BOTH decisions; global `last_committed` is now leader2 (round 6).
+        dag.mark_decided_and_commit_leader(3, &leader1.digest)
+            .unwrap();
+        dag.mark_decided_and_commit_leader(6, &leader2.digest)
+            .unwrap();
+        assert_eq!(dag.get_last_committed().unwrap(), Some(leader2.digest));
+
+        // Replay must recover wave 1 in full (not truncated by leader2) and wave 2 without wave 1 blocks.
+        let recovered = recover_committed_subdags(&dag, true, 0).unwrap();
+        assert_eq!(recovered.len(), 2);
+
+        let wave1_digests: std::collections::HashSet<Hash> =
+            recovered[0].blocks.iter().map(|b| b.digest).collect();
+        let wave2_digests: std::collections::HashSet<Hash> =
+            recovered[1].blocks.iter().map(|b| b.digest).collect();
+
+        assert_eq!(recovered[0].leader.digest, leader1.digest);
+        assert!(wave1_digests.contains(&genesis.digest));
+        assert!(wave1_digests.contains(&w1_a.digest));
+        assert!(wave1_digests.contains(&w1_b.digest));
+        assert!(wave1_digests.contains(&leader1.digest));
+
+        assert_eq!(recovered[1].leader.digest, leader2.digest);
+        assert!(wave2_digests.contains(&w2_a.digest));
+        assert!(wave2_digests.contains(&leader2.digest));
+        assert!(
+            wave1_digests.is_disjoint(&wave2_digests),
+            "wave 2 replay must not duplicate blocks already committed in wave 1"
+        );
     }
 
     #[tokio::test]
