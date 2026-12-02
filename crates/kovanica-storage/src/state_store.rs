@@ -80,11 +80,17 @@ impl Default for PruningConfig {
     }
 }
 
-/// Magic prefix of the versioned snapshot byte format.
-pub const SNAPSHOT_MAGIC: [u8; 8] = *b"KVSNSP01";
+/// Magic prefix of the v1 snapshot byte format (4 core state tables).
+pub const SNAPSHOT_MAGIC_V1: [u8; 8] = *b"KVSNSP01";
 
-/// Current snapshot format version.
-pub const SNAPSHOT_VERSION: u32 = 1;
+/// Magic prefix of the current (v2) versioned snapshot byte format.
+pub const SNAPSHOT_MAGIC: [u8; 8] = *b"KVSNSP02";
+
+/// Snapshot format version 1 (legacy 4-table format).
+pub const SNAPSHOT_VERSION_V1: u32 = 1;
+
+/// Current snapshot format version (v2: all 10 persistent state tables).
+pub const SNAPSHOT_VERSION: u32 = 2;
 
 /// Reserved account-tree address that carries the full-state commitment.
 ///
@@ -129,6 +135,12 @@ pub fn aux_state_leaf(data: &SnapshotData) -> Result<(u64, u64), StateStoreError
         contract_code: data.contract_code.clone(),
         contract_storage: data.contract_storage.clone(),
         staking_state: data.staking_state.clone(),
+        light_set: data.light_set.clone(),
+        emission_policy: data.emission_policy.clone(),
+        mining_reward_state: data.mining_reward_state.clone(),
+        fee_accounting_state: data.fee_accounting_state.clone(),
+        session_keys: data.session_keys.clone(),
+        storage_deposits: data.storage_deposits.clone(),
         ..SnapshotData::default()
     };
     let rows_root = snapshot_state_root(&aux)?;
@@ -177,6 +189,24 @@ pub struct SnapshotData {
     /// Frozen seal committee for `leader_header.epoch`, if recorded.
     #[serde(default)]
     pub epoch_committee: Option<Vec<kovanica_types::SealCommitteeSnapshotMember>>,
+    /// Light-node set rows (v2): key -> bincode(LightSet).
+    #[serde(default)]
+    pub light_set: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Emission policy rows (v2): key -> bincode(EmissionPolicy).
+    #[serde(default)]
+    pub emission_policy: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Mining reward state rows (v2): key -> bincode(MiningRewardState).
+    #[serde(default)]
+    pub mining_reward_state: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Fee accounting & EIP-1559 base fee rows (v2): key -> bytes.
+    #[serde(default)]
+    pub fee_accounting_state: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Scoped session key policy rows (v2): bincode((owner, session_pubkey)) -> bincode(SessionKeyPolicy).
+    #[serde(default)]
+    pub session_keys: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Per-contract refundable storage deposit rows (v2): contract address -> [bytes_le(8) || deposit_le(8)].
+    #[serde(default)]
+    pub storage_deposits: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 /// Result of a successful [`StateStore::import_verified_snapshot`].
@@ -899,6 +929,54 @@ impl StateStore {
                         .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
                 }
             }
+            {
+                let table = txn.open_table(crate::tables::LIGHT_SET)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.light_set
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::EMISSION_POLICY)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.emission_policy
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::MINING_REWARD_STATE)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.mining_reward_state
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::FEE_ACCOUNTING_STATE)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.fee_accounting_state
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::SESSION_KEYS)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.session_keys
+                        .push((bincode::serialize(&k.value())?, v.value().to_vec()));
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::STORAGE_DEPOSITS)?;
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    aux.storage_deposits
+                        .push((k.value().to_vec(), v.value().to_vec()));
+                }
+            }
             let (balance, nonce) = aux_state_leaf(&aux)?;
             tree.insert(
                 kovanica_types::Address(AUX_STATE_LEAF_ADDRESS),
@@ -1495,6 +1573,72 @@ impl StateStore {
                     .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
             }
         }
+        match txn.open_table(crate::tables::LIGHT_SET) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    data.light_set
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match txn.open_table(crate::tables::EMISSION_POLICY) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    data.emission_policy
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match txn.open_table(crate::tables::MINING_REWARD_STATE) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    data.mining_reward_state
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match txn.open_table(crate::tables::FEE_ACCOUNTING_STATE) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    data.fee_accounting_state
+                        .push((k.value().as_bytes().to_vec(), v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match txn.open_table(crate::tables::SESSION_KEYS) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    let k_bytes = bincode::serialize(&k.value())?;
+                    data.session_keys.push((k_bytes, v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match txn.open_table(crate::tables::STORAGE_DEPOSITS) {
+            Ok(table) => {
+                for entry in table.iter()? {
+                    let (k, v) = entry?;
+                    data.storage_deposits
+                        .push((k.value().to_vec(), v.value().to_vec()));
+                }
+            }
+            Err(redb::TableError::TableDoesNotExist(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
 
         Ok(data)
     }
@@ -1543,8 +1687,48 @@ impl StateStore {
     /// [`Self::import_verified_snapshot`].
     pub fn decode_snapshot(bytes: &[u8]) -> Result<SnapshotData, StateStoreError> {
         if let Some(payload) = bytes.strip_prefix(SNAPSHOT_MAGIC.as_slice()) {
-            if let Ok(data) = bincode::deserialize::<SnapshotData>(payload) {
-                return Ok(data);
+            let data: SnapshotData = bincode::deserialize(payload)
+                .map_err(|e| StateStoreError::SnapshotFormat(e.to_string()))?;
+            if data.version != SNAPSHOT_VERSION {
+                return Err(StateStoreError::SnapshotFormat(format!(
+                    "v2 snapshot magic requires version {SNAPSHOT_VERSION}, got {}",
+                    data.version
+                )));
+            }
+            return Ok(data);
+        }
+
+        if let Some(payload) = bytes.strip_prefix(SNAPSHOT_MAGIC_V1.as_slice()) {
+            #[derive(Deserialize)]
+            struct SnapshotDataV1 {
+                version: u32,
+                height: u64,
+                state_root: [u8; 32],
+                accounts: Vec<(Vec<u8>, Vec<u8>)>,
+                contract_code: Vec<(Vec<u8>, Vec<u8>)>,
+                contract_storage: Vec<(Vec<u8>, Vec<u8>)>,
+                staking_state: Vec<(Vec<u8>, Vec<u8>)>,
+                #[serde(default)]
+                leader_header: Option<kovanica_types::LeaderHeader>,
+                #[serde(default)]
+                commit_seals: Vec<kovanica_types::CommitSeal>,
+                #[serde(default)]
+                epoch_committee: Option<Vec<kovanica_types::SealCommitteeSnapshotMember>>,
+            }
+            if let Ok(v1) = bincode::deserialize::<SnapshotDataV1>(payload) {
+                return Ok(SnapshotData {
+                    version: v1.version,
+                    height: v1.height,
+                    state_root: v1.state_root,
+                    accounts: v1.accounts,
+                    contract_code: v1.contract_code,
+                    contract_storage: v1.contract_storage,
+                    staking_state: v1.staking_state,
+                    leader_header: v1.leader_header,
+                    commit_seals: v1.commit_seals,
+                    epoch_committee: v1.epoch_committee,
+                    ..SnapshotData::default()
+                });
             }
             #[derive(Deserialize)]
             struct V1WithoutSeals {
@@ -1568,8 +1752,7 @@ impl StateStore {
                     contract_storage: v1.contract_storage,
                     staking_state: v1.staking_state,
                     leader_header: v1.leader_header,
-                    commit_seals: Vec::new(),
-                    epoch_committee: None,
+                    ..SnapshotData::default()
                 });
             }
             #[derive(Deserialize)]
@@ -1592,9 +1775,7 @@ impl StateStore {
                 contract_code: v1.contract_code,
                 contract_storage: v1.contract_storage,
                 staking_state: v1.staking_state,
-                leader_header: None,
-                commit_seals: Vec::new(),
-                epoch_committee: None,
+                ..SnapshotData::default()
             });
         }
 
@@ -1615,9 +1796,7 @@ impl StateStore {
             contract_code: legacy.contract_code,
             contract_storage: legacy.contract_storage,
             staking_state: legacy.staking_state,
-            leader_header: None,
-            commit_seals: Vec::new(),
-            epoch_committee: None,
+            ..SnapshotData::default()
         })
     }
 
@@ -1711,6 +1890,150 @@ impl StateStore {
                     ));
                 }
                 table.insert("staking", v.clone())?;
+            }
+        }
+        if data.version >= SNAPSHOT_VERSION {
+            {
+                let table = txn.open_table(crate::tables::LIGHT_SET)?;
+                let keys: Vec<String> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value().to_string())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::LIGHT_SET)?;
+                for k in keys {
+                    table.remove(k.as_str())?;
+                }
+                for (k, v) in &data.light_set {
+                    if k.as_slice() != b"current" {
+                        return Err(StateStoreError::SnapshotVerify(
+                            "unexpected light_set key in snapshot".to_string(),
+                        ));
+                    }
+                    table.insert("current", v.clone())?;
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::EMISSION_POLICY)?;
+                let keys: Vec<String> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value().to_string())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::EMISSION_POLICY)?;
+                for k in keys {
+                    table.remove(k.as_str())?;
+                }
+                for (k, v) in &data.emission_policy {
+                    if k.as_slice() != b"emission_policy" {
+                        return Err(StateStoreError::SnapshotVerify(
+                            "unexpected emission_policy key in snapshot".to_string(),
+                        ));
+                    }
+                    table.insert("emission_policy", v.clone())?;
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::MINING_REWARD_STATE)?;
+                let keys: Vec<String> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value().to_string())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::MINING_REWARD_STATE)?;
+                for k in keys {
+                    table.remove(k.as_str())?;
+                }
+                for (k, v) in &data.mining_reward_state {
+                    if k.as_slice() != b"mining_reward_state" {
+                        return Err(StateStoreError::SnapshotVerify(
+                            "unexpected mining_reward_state key in snapshot".to_string(),
+                        ));
+                    }
+                    table.insert("mining_reward_state", v.clone())?;
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::FEE_ACCOUNTING_STATE)?;
+                let keys: Vec<String> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value().to_string())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::FEE_ACCOUNTING_STATE)?;
+                for k in keys {
+                    table.remove(k.as_str())?;
+                }
+                for (k, v) in &data.fee_accounting_state {
+                    match k.as_slice() {
+                        b"fee_accounting_state" => {
+                            table.insert("fee_accounting_state", v.clone())?;
+                        }
+                        b"eip1559_base_fee_per_byte" => {
+                            if v.len() != 8 {
+                                return Err(StateStoreError::SnapshotVerify(format!(
+                                    "invalid eip1559_base_fee_per_byte length in snapshot: expected 8, got {}",
+                                    v.len()
+                                )));
+                            }
+                            table.insert("eip1559_base_fee_per_byte", v.clone())?;
+                        }
+                        _ => {
+                            return Err(StateStoreError::SnapshotVerify(
+                                "unexpected fee_accounting_state key in snapshot".to_string(),
+                            ));
+                        }
+                    }
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::SESSION_KEYS)?;
+                let keys: Vec<([u8; 32], [u8; 32])> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::SESSION_KEYS)?;
+                for k in keys {
+                    table.remove(k)?;
+                }
+                for (k, v) in &data.session_keys {
+                    let k_tuple: ([u8; 32], [u8; 32]) = bincode::deserialize(k)?;
+                    table.insert(k_tuple, v.clone())?;
+                }
+            }
+            {
+                let table = txn.open_table(crate::tables::STORAGE_DEPOSITS)?;
+                let keys: Vec<[u8; 32]> = table
+                    .iter()?
+                    .filter_map(|e| e.ok())
+                    .map(|(k, _)| k.value())
+                    .collect();
+                drop(table);
+                let mut table = txn.open_table(crate::tables::STORAGE_DEPOSITS)?;
+                for k in keys {
+                    table.remove(k)?;
+                }
+                for (k, v) in &data.storage_deposits {
+                    let k32: [u8; 32] = k.as_slice().try_into().map_err(|_| {
+                        StateStoreError::SnapshotVerify(format!(
+                            "invalid storage_deposits key length in snapshot: expected 32, got {}",
+                            k.len()
+                        ))
+                    })?;
+                    let v16: [u8; 16] = v.as_slice().try_into().map_err(|_| {
+                        StateStoreError::SnapshotVerify(format!(
+                            "invalid storage_deposits value length in snapshot: expected 16, got {}",
+                            v.len()
+                        ))
+                    })?;
+                    table.insert(k32, v16)?;
+                }
             }
         }
         if let Some(header) = &data.leader_header {
@@ -2146,6 +2469,56 @@ fn snapshot_state_root(data: &SnapshotData) -> Result<Hash, StateStoreError> {
     // Staking: leaf = "staking:" || key || value.
     for (key, value) in &data.staking_state {
         let mut leaf_key = b"staking:".to_vec();
+        leaf_key.extend_from_slice(key);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Light-node set: leaf = "light_set:" || key || value.
+    for (key, value) in &data.light_set {
+        let mut leaf_key = b"light_set:".to_vec();
+        leaf_key.extend_from_slice(key);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Emission policy: leaf = "emission_policy:" || key || value.
+    for (key, value) in &data.emission_policy {
+        let mut leaf_key = b"emission_policy:".to_vec();
+        leaf_key.extend_from_slice(key);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Mining reward state: leaf = "mining_reward:" || key || value.
+    for (key, value) in &data.mining_reward_state {
+        let mut leaf_key = b"mining_reward:".to_vec();
+        leaf_key.extend_from_slice(key);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Fee accounting & base fee state: leaf = "fee_accounting:" || key || value.
+    for (key, value) in &data.fee_accounting_state {
+        let mut leaf_key = b"fee_accounting:".to_vec();
+        leaf_key.extend_from_slice(key);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Session keys: leaf = "session_key:" || owner || session_pubkey || value.
+    for (key, value) in &data.session_keys {
+        let key_pair: ([u8; 32], [u8; 32]) = bincode::deserialize(key)?;
+        let mut leaf_key = b"session_key:".to_vec();
+        leaf_key.extend_from_slice(&key_pair.0);
+        leaf_key.extend_from_slice(&key_pair.1);
+        let mut combined = leaf_key.clone();
+        combined.extend_from_slice(value);
+        entries.insert(leaf_key, combined);
+    }
+    // Storage deposits: leaf = "storage_deposit:" || contract || value.
+    for (key, value) in &data.storage_deposits {
+        let mut leaf_key = b"storage_deposit:".to_vec();
         leaf_key.extend_from_slice(key);
         let mut combined = leaf_key.clone();
         combined.extend_from_slice(value);
@@ -3413,6 +3786,354 @@ mod snapshot_tests {
             matches!(err, StateStoreError::SnapshotVerify(_)),
             "must reject when no local committee exists (no self-certifying snapshot committee fallback): {err:?}"
         );
+    }
+
+    #[test]
+    fn snapshot_v2_roundtrips_all_six_additional_state_tables_and_verifies_quorum() {
+        let dir = tempdir().unwrap();
+        let src = Storage::new(dir.path().join("src_v2.redb")).unwrap();
+        let h = 9u64;
+        let key = kovanica_types::SigningKey::from_bytes(&[7u8; 32]);
+        let pk = kovanica_types::PublicKey(key.verifying_key().to_bytes());
+        let members = vec![kovanica_types::SealCommitteeSnapshotMember {
+            index: 0,
+            public_key: pk,
+            stake: kovanica_staking::MIN_VALIDATOR_STAKE,
+            vrf_public_key: None,
+        }];
+        let committee_hash = kovanica_types::committee_seal_hash(
+            0,
+            &kovanica_types::snapshot_seal_members(&members),
+        );
+
+        let mut light = kovanica_staking::LightSet::default();
+        light.note_beacon(1, Hash::new(b"v2-beacon"));
+        let emission_policy = kovanica_types::emission::EmissionPolicy::NoStake82M;
+        let mining_reward = kovanica_types::emission::MiningRewardState {
+            rewarded_block_count: 42,
+            cumulative_mining_issued: 9_000_000_000,
+            terminal_payout_done: false,
+            terminal_payout_block_index: None,
+        };
+        let fee_accounting = kovanica_types::emission::FeeAccountingState {
+            cumulative_fees_burned: 750_000,
+            cumulative_fees_to_miners: 250_000,
+        };
+        let owner = Address([0x11; 32]);
+        let session_pk = [0x22; 32];
+        let contract = Address([0x33; 32]);
+        let session_policy = kovanica_types::SessionKeyPolicy {
+            owner,
+            session_pubkey: Address(session_pk),
+            allowed_contracts: vec![contract],
+            allowed_methods: vec!["transfer".to_string()],
+            max_spend_atoms: 5_000_000,
+            spent_atoms: 100_000,
+            expires_round: 12_345,
+            revoked: false,
+        };
+
+        {
+            let txn = src.begin_write().unwrap();
+            src.state()
+                .set_account(
+                    &txn,
+                    &Address([4; 32]),
+                    &Account {
+                        balance: 5_000,
+                        nonce: 3,
+                        code_hash: [0; 32],
+                        code: Vec::new(),
+                    },
+                )
+                .unwrap();
+            src.state().save_light_set(&txn, &light).unwrap();
+            src.state()
+                .save_emission_policy(&txn, &emission_policy)
+                .unwrap();
+            src.state()
+                .save_mining_reward_state(&txn, &mining_reward)
+                .unwrap();
+            src.state()
+                .save_fee_accounting_state(&txn, &fee_accounting)
+                .unwrap();
+            src.state().save_base_fee_per_byte(&txn, 17).unwrap();
+            src.state()
+                .save_session_key(&txn, &session_policy)
+                .unwrap();
+            src.state()
+                .save_storage_deposit(&txn, &contract, 4096, 409_600_000)
+                .unwrap();
+            let smt_root = src.state().commit_state_smt(&txn, h, true).unwrap();
+            src.state()
+                .put_epoch_committee_if_absent(&txn, 0, &members)
+                .unwrap();
+            let header = kovanica_types::LeaderHeader {
+                committed_height: h,
+                leader_round: kovanica_types::STATE_COMMITMENT_ACTIVE_FROM_ROUND
+                    + (h + 1) * kovanica_types::WAVE_LENGTH,
+                leader_digest: Hash::new([h as u8]),
+                leader_author: 0,
+                parent_leader_digest: Hash::zero(),
+                tx_merkle_root: Hash::zero(),
+                executed_tx_root: Hash::zero(),
+                non_blue_root: Hash::zero(),
+                blue_root: Hash::zero(),
+                mysticghost: false,
+                state_root: smt_root,
+                epoch: 0,
+                committee_hash,
+                timestamp: 0,
+            };
+            let seal = kovanica_types::CommitSeal {
+                authority_index: 0,
+                signature: kovanica_crypto::sign(&key, &header.seal_message(TEST_CHAIN)),
+            };
+            src.state().save_leader_header(&txn, &header).unwrap();
+            src.state().save_commit_seal(&txn, h, &seal).unwrap();
+            txn.commit().unwrap();
+        }
+
+        let bytes = {
+            let txn = src.begin_read().unwrap();
+            src.state().snapshot_bytes(&txn).unwrap()
+        };
+        assert!(bytes.starts_with(&SNAPSHOT_MAGIC));
+        let decoded = StateStore::decode_snapshot(&bytes).unwrap();
+        assert_eq!(decoded.version, SNAPSHOT_VERSION);
+        StateStore::verify_snapshot_integrity(&decoded).unwrap();
+        assert_eq!(decoded.light_set.len(), 1);
+        assert_eq!(decoded.emission_policy.len(), 1);
+        assert_eq!(decoded.mining_reward_state.len(), 1);
+        assert_eq!(decoded.fee_accounting_state.len(), 2);
+        assert_eq!(decoded.session_keys.len(), 1);
+        assert_eq!(decoded.storage_deposits.len(), 1);
+
+        // Verified import into a destination node that knows the local committee.
+        let dst = Storage::new(dir.path().join("dst_v2.redb")).unwrap();
+        {
+            let txn = dst.begin_write().unwrap();
+            dst.state()
+                .put_epoch_committee_if_absent(&txn, 0, &members)
+                .unwrap();
+            let verified = dst
+                .state()
+                .import_verified_snapshot(&txn, &bytes, 0, TEST_CHAIN)
+                .expect("verified v2 import must succeed");
+            assert_eq!(verified.height, h);
+            txn.commit().unwrap();
+        }
+
+        let rtxn = dst.begin_read().unwrap();
+        assert_eq!(dst.state().load_light_set(&rtxn).unwrap(), Some(light));
+        assert_eq!(
+            dst.state().load_emission_policy(&rtxn).unwrap(),
+            Some(emission_policy)
+        );
+        assert_eq!(
+            dst.state().load_mining_reward_state(&rtxn).unwrap(),
+            Some(mining_reward)
+        );
+        assert_eq!(
+            dst.state().load_fee_accounting_state(&rtxn).unwrap(),
+            Some(fee_accounting)
+        );
+        assert_eq!(dst.state().load_base_fee_per_byte(&rtxn).unwrap(), 17);
+        assert_eq!(
+            dst.state()
+                .load_session_key(&rtxn, &owner, &session_pk)
+                .unwrap(),
+            Some(session_policy)
+        );
+        assert_eq!(
+            dst.state().load_storage_deposit(&rtxn, &contract).unwrap(),
+            (4096, 409_600_000)
+        );
+    }
+
+    #[test]
+    fn snapshot_v2_rejects_tampering_in_any_additional_state_table() {
+        let dir = tempdir().unwrap();
+        let src = Storage::new(dir.path().join("src_tamper_v2.redb")).unwrap();
+        let h = 6u64;
+        let key = kovanica_types::SigningKey::from_bytes(&[7u8; 32]);
+        let pk = kovanica_types::PublicKey(key.verifying_key().to_bytes());
+        let members = vec![kovanica_types::SealCommitteeSnapshotMember {
+            index: 0,
+            public_key: pk,
+            stake: kovanica_staking::MIN_VALIDATOR_STAKE,
+            vrf_public_key: None,
+        }];
+        let committee_hash = kovanica_types::committee_seal_hash(
+            0,
+            &kovanica_types::snapshot_seal_members(&members),
+        );
+        {
+            let txn = src.begin_write().unwrap();
+            src.state()
+                .save_emission_policy(&txn, &kovanica_types::emission::EmissionPolicy::NoStake82M)
+                .unwrap();
+            src.state()
+                .save_storage_deposit(&txn, &Address([0x44; 32]), 512, 51_200_000)
+                .unwrap();
+            let smt_root = src.state().commit_state_smt(&txn, h, true).unwrap();
+            src.state()
+                .put_epoch_committee_if_absent(&txn, 0, &members)
+                .unwrap();
+            let header = kovanica_types::LeaderHeader {
+                committed_height: h,
+                leader_round: kovanica_types::STATE_COMMITMENT_ACTIVE_FROM_ROUND
+                    + (h + 1) * kovanica_types::WAVE_LENGTH,
+                leader_digest: Hash::new([h as u8]),
+                leader_author: 0,
+                parent_leader_digest: Hash::zero(),
+                tx_merkle_root: Hash::zero(),
+                executed_tx_root: Hash::zero(),
+                non_blue_root: Hash::zero(),
+                blue_root: Hash::zero(),
+                mysticghost: false,
+                state_root: smt_root,
+                epoch: 0,
+                committee_hash,
+                timestamp: 0,
+            };
+            let seal = kovanica_types::CommitSeal {
+                authority_index: 0,
+                signature: kovanica_crypto::sign(&key, &header.seal_message(TEST_CHAIN)),
+            };
+            src.state().save_leader_header(&txn, &header).unwrap();
+            src.state().save_commit_seal(&txn, h, &seal).unwrap();
+            txn.commit().unwrap();
+        }
+        let valid = {
+            let txn = src.begin_read().unwrap();
+            src.state().snapshot_bytes(&txn).unwrap()
+        };
+
+        // Even if an attacker recomputes data.state_root after tampering with emission_policy,
+        // the quorum-sealed leader_header.state_root (aux_state_leaf) still rejects it.
+        let mut forged = StateStore::decode_snapshot(&valid).unwrap();
+        forged.emission_policy[0].1 =
+            bincode::serialize(&kovanica_types::emission::EmissionPolicy::Legacy81M).unwrap();
+        forged.state_root = snapshot_state_root(&forged).unwrap().0;
+        let mut forged_bytes = SNAPSHOT_MAGIC.to_vec();
+        forged_bytes.extend_from_slice(&bincode::serialize(&forged).unwrap());
+
+        assert!(matches!(
+            StateStore::verify_snapshot_integrity(&forged),
+            Err(StateStoreError::SnapshotVerify(_))
+        ));
+        let dst = Storage::new(dir.path().join("dst_tamper_v2.redb")).unwrap();
+        {
+            let txn = dst.begin_write().unwrap();
+            dst.state()
+                .put_epoch_committee_if_absent(&txn, 0, &members)
+                .unwrap();
+            let err = dst
+                .state()
+                .import_verified_snapshot(&txn, &forged_bytes, 0, TEST_CHAIN)
+                .unwrap_err();
+            assert!(matches!(err, StateStoreError::SnapshotVerify(_)));
+        }
+    }
+
+    #[test]
+    fn snapshot_v1_payload_decodes_and_imports_with_backwards_compatibility() {
+        #[derive(Serialize)]
+        struct V1Wire {
+            version: u32,
+            height: u64,
+            state_root: [u8; 32],
+            accounts: Vec<(Vec<u8>, Vec<u8>)>,
+            contract_code: Vec<(Vec<u8>, Vec<u8>)>,
+            contract_storage: Vec<(Vec<u8>, Vec<u8>)>,
+            staking_state: Vec<(Vec<u8>, Vec<u8>)>,
+            leader_header: Option<kovanica_types::LeaderHeader>,
+            commit_seals: Vec<kovanica_types::CommitSeal>,
+            epoch_committee: Option<Vec<kovanica_types::SealCommitteeSnapshotMember>>,
+        }
+
+        // Seeded storage with only the 4 v1 tables populated so root matches v1 exactly.
+        let (_src_dir, src) = seeded_storage_with_staking("src_v1.redb", Some(5), true);
+        let v2_bytes = {
+            let txn = src.begin_read().unwrap();
+            src.state().snapshot_bytes(&txn).unwrap()
+        };
+        let v2 = StateStore::decode_snapshot(&v2_bytes).unwrap();
+        let v1_wire = V1Wire {
+            version: SNAPSHOT_VERSION_V1,
+            height: v2.height,
+            state_root: v2.state_root,
+            accounts: v2.accounts.clone(),
+            contract_code: v2.contract_code.clone(),
+            contract_storage: v2.contract_storage.clone(),
+            staking_state: v2.staking_state.clone(),
+            leader_header: v2.leader_header.clone(),
+            commit_seals: v2.commit_seals.clone(),
+            epoch_committee: v2.epoch_committee.clone(),
+        };
+        let mut v1_bytes = SNAPSHOT_MAGIC_V1.to_vec();
+        v1_bytes.extend_from_slice(&bincode::serialize(&v1_wire).unwrap());
+
+        let decoded = StateStore::decode_snapshot(&v1_bytes).unwrap();
+        assert_eq!(decoded.version, SNAPSHOT_VERSION_V1);
+        StateStore::verify_snapshot_integrity(&decoded).unwrap();
+
+        let (_dst_dir, dst) = seeded_storage("dst_v1.redb", None);
+        {
+            let txn = dst.begin_write().unwrap();
+            // Pre-existing local emission policy must not be wiped by a v1 import.
+            dst.state()
+                .save_emission_policy(&txn, &kovanica_types::emission::EmissionPolicy::NoStake82M)
+                .unwrap();
+            let verified = dst
+                .state()
+                .import_verified_snapshot(&txn, &v1_bytes, 0, TEST_CHAIN)
+                .expect("authentic v1 snapshot must remain importable");
+            assert_eq!(verified.height, 5);
+            txn.commit().unwrap();
+        }
+        let rtxn = dst.begin_read().unwrap();
+        assert_eq!(
+            dst.state().load_emission_policy(&rtxn).unwrap(),
+            Some(kovanica_types::emission::EmissionPolicy::NoStake82M)
+        );
+    }
+
+    #[test]
+    fn snapshot_v2_rejects_invalid_additional_table_keys_and_lengths() {
+        let dir = tempdir().unwrap();
+        let dst = Storage::new(dir.path().join("invalid_v2.redb")).unwrap();
+
+        let bad_emission = SnapshotData {
+            version: SNAPSHOT_VERSION,
+            emission_policy: vec![(b"wrong_key".to_vec(), vec![0])],
+            ..SnapshotData::default()
+        };
+        let mut bad_bytes = SNAPSHOT_MAGIC.to_vec();
+        bad_bytes.extend_from_slice(&bincode::serialize(&bad_emission).unwrap());
+        let path = dir.path().join("bad_emission.snap");
+        std::fs::write(&path, &bad_bytes).unwrap();
+        {
+            let txn = dst.begin_write().unwrap();
+            let err = dst.state().import_snapshot(&txn, &path).unwrap_err();
+            assert!(matches!(err, StateStoreError::SnapshotVerify(_)));
+        }
+
+        let bad_deposit = SnapshotData {
+            version: SNAPSHOT_VERSION,
+            storage_deposits: vec![(vec![1u8; 32], vec![0u8; 8])],
+            ..SnapshotData::default()
+        };
+        let mut bad_deposit_bytes = SNAPSHOT_MAGIC.to_vec();
+        bad_deposit_bytes.extend_from_slice(&bincode::serialize(&bad_deposit).unwrap());
+        let path2 = dir.path().join("bad_deposit.snap");
+        std::fs::write(&path2, &bad_deposit_bytes).unwrap();
+        {
+            let txn = dst.begin_write().unwrap();
+            let err = dst.state().import_snapshot(&txn, &path2).unwrap_err();
+            assert!(matches!(err, StateStoreError::SnapshotVerify(_)));
+        }
     }
 }
 
