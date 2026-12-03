@@ -1,8 +1,8 @@
 # Chaos / Fault-Injection Harness
 
-> **SUPERSEDED for Hybrid PoW + GHOSTDAG (2026-11-05):** this document describes the retired Mysticeti + Proof-of-Stake committee path. Chains 1 and 2 reach consensus with PoW + GHOSTDAG (K=5, 4000 ms, KovanicaHash) and use no validator committee, stake, VRF leader election or slashing. Current rules: [ADR 0003](adr/0003-hybrid-pow-ghostdag.md) and [MINING.md](MINING.md). The historical body is kept unchanged.
+> **Hybrid PoW + GHOSTDAG Chaos Harness:** Kovanica runs permissionless PoW + GHOSTDAG (`K = 5`, `4000 ms`, `KovanicaHash`) with no validator committee or stake. Use `ops/chaos/hybrid-chaos-suite.sh` for live multi-node fault-injection tests (seed kill, network partition, restart & recovery). See [ADR 0003](adr/0003-hybrid-pow-ghostdag.md) and [MINING.md](MINING.md).
 
-This document describes the real fault-injection harness for Kovanica validators.
+This document describes the fault-injection harness for Kovanica seed and mining nodes.
 It complements the existing in-process partition tests (`multi_node_integration`)
 and the graceful `SIGTERM` restart test with **real process kills** and **real
 network impairment**.
@@ -22,16 +22,15 @@ invokes the test with correct env vars)
 
 ### What it tests
 
-A 4-validator quorum (threshold `floor(2T/3)+1 = 3`) is brought up with real
-TCP, real P2P, real consensus. The test:
+A 4-node cluster is brought up with real
+TCP, real P2P, and real storage. The test:
 
-1. Waits for the quorum to commit `PRE_KILL_HEIGHT` (default 6) blocks.
-2. Observes the **victim** (the last validator) advance one committed height,
-   then immediately sends `SIGKILL` — i.e. the process dies *mid-commit*, between
-   "decided round persisted" and "committed leader persisted".
-3. Asserts the surviving three validators **keep committing** (quorum survives).
+1. Waits for the cluster to commit `PRE_KILL_HEIGHT` (default 6) blocks.
+2. Observes the **victim** (one seed/mining node) advance one committed height,
+   then immediately sends `SIGKILL` — i.e. the process dies *mid-commit*.
+3. Asserts the surviving three nodes **keep committing** (no stall).
 4. Restarts the victim on its **same data directory** and asserts it **catches
-   up** to the surviving quorum.
+   up** to the surviving nodes.
 5. Asserts **no divergence**: the committed-leader sequence read from every
    node's `consensus.redb` is byte-identical up to `PRE_KILL_HEIGHT`.
 6. Asserts **no panic / no corrupt DB**: every log is scanned for `panicked at`
@@ -67,7 +66,7 @@ bash ops/chaos/kill-mid-commit.sh
 
 | Const | Default | Meaning |
 |-------|---------|---------|
-| `NODES` | 4 | Validators in quorum (quorum = 3) |
+| `NODES` | 4 | Full/seed nodes in the chaos cluster |
 | `VICTIM` | 3 | Index of killed node |
 | `PRE_KILL_HEIGHT` | 6 | Committed height before kill |
 | `ROUND_DURATION_MS` | 1000 | Consensus round duration |

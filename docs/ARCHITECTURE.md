@@ -21,26 +21,21 @@ Execution Layer ◄────────────────────�
     │  - pay block reward to the block author
     │  - advance treasury vesting
     ▼
-State (accounts, staking, contracts)
+State (accounts, emission/treasury, contracts)
     │
     ▼
 Storage (redb / pruning / snapshots)
 ```
 
-## Reward path (detail)
+## Reward path (Hybrid PoW + GHOSTDAG)
 
-> Legacy Mysticeti reward path. Under Hybrid PoW + GHOSTDAG (chains 1 and 2)
-> rewards are minted per committed block to the block author; there is no
-> leader payout and no validator committee. See [`TOKENOMICS.md`](TOKENOMICS.md) §2.
-
-1. `UniversalCommitter` decides a leader → `Linearizer` produces `CommittedSubDag`
-2. Node calls `ExecutionContext::execute_committed_subdag(&subdag)`
+1. GHOSTDAG (`K = 5`, `4000 ms` target block) orders blue PoW blocks into a `CommittedSubDag`.
+2. Node calls `ExecutionContext::execute_committed_subdag(&subdag)`.
 3. Inside execution:
-   - transactions are applied
-   - `staking.on_leader_committed(subdag.leader_author)` is called
-   - reward amount = `block_reward(committed_leader_height)`
-   - balance of the leader's payout address is credited
-   - treasury vesting is advanced
+   - transactions are applied atomically
+   - each blue block mints its PoW subsidy (`2.5 KVNC`, decaying `× 3/4` every `8,200,000` blocks under `NoStake82M`) to its PRO-21 miner payout address
+   - transaction fees are split 3/4 burn / 1/4 miner (PRO-53)
+   - treasury vesting advances deterministically at the 4 s cadence (`HYBRID_BLOCKS_PER_YEAR = 7_884_000`)
 
 ## Key crates
 
@@ -49,10 +44,10 @@ Storage (redb / pruning / snapshots)
 | kovanica-types       | Core data structures                                |
 | kovanica-crypto      | Signatures, hashing                                 |
 | kovanica-dag         | Causal DAG store                                    |
-| kovanica-consensus   | Commit rules, linearizer                            |
-| kovanica-staking     | Emission, treasury (validator set is legacy / non-consensus) |
+| kovanica-consensus   | Hybrid PoW + GHOSTDAG ordering, LWMA DAA, committer |
+| kovanica-staking     | Emission schedule, treasury vesting, light-node share |
 | kovanica-runtime     | Wasmi WASM engine                                   |
-| kovanica-execution   | State transition + reward distribution              |
+| kovanica-execution   | State transition + PoW reward distribution          |
 | kovanica-node        | Binary that wires everything together               |
 
 ## Resource targets
@@ -119,16 +114,13 @@ Storage (redb / pruning / snapshots)
   `mysticghost_*` (mergeset size, colouring duration, pruned blocks/waves),
   `rpc_*` (per-method requests, errors, latency)
 - `kovanica_*` operational set (PRO-10, additive to the names above):
-  `kovanica_committed_leaders_total`, `kovanica_skipped_leaders_total{reason}`
-  (`timeout` / `indirect` / `direct_blame`), `kovanica_finality_latency_seconds`
-  (node-local: first sighting of the leader block → durable commit),
+  `kovanica_committed_leaders_total`, `kovanica_finality_latency_seconds`
+  (node-local: first sighting of the block → durable commit),
   `kovanica_last_committed_round`, `kovanica_connected_peers`,
-  `kovanica_active_validators`, `kovanica_sync_errors_total{kind}`,
+  `kovanica_sync_errors_total{kind}`,
   `kovanica_last_committed_digest_prefix`, `kovanica_rss_bytes`,
   `kovanica_commit_gap_seconds` (histogram; first commit of a process is not
-  a sample), `kovanica_last_commit_unix`, `kovanica_replay_rounds_total`,
-  `kovanica_leader_timeouts_total` (legacy committee clock only; hybrid PoW
-  leaves it flat)
+  a sample), `kovanica_last_commit_unix`, `kovanica_replay_rounds_total`
 - `alerts_reference_registered_metrics` is a test, not a convention: it parses
   every `expr:` in `ops/prometheus/alerts.yml` and fails if a rule alerts on a
   series the registry never exports. Five series were dead before this test
@@ -145,7 +137,6 @@ Storage (redb / pruning / snapshots)
 - Alert rules YAML: `peer_drop`, `sync_stall`, `commit_lag`, `high_memory`
 - `kovanica_last_committed_digest_prefix` is a gauge, not an info metric: a
   `digest` label would create one series per commit (~7 200/day).
-- `kovanica_committee_peers_connected`: optional gauge via `kovanica-p2p-identity` PeerId↔authority binding. Validators may advertise a signed `PeerIdentityClaim`; claimless peers work. Counts connected peers with verified authority in active committee. Inert/absent until claims advertised.
 - Structured logging (`tracing`) + optional `trace_id` per round
 
 ### Exit Criteria

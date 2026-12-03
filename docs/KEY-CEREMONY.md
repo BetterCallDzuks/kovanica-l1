@@ -18,9 +18,7 @@ The ceremony fixes three public inputs:
 
 1. **Founder premine address** — receives 200 000 KVNC, minted at first start from `founder_premine.hex`.
 2. **Treasury address** — binds the 8 000 000 KVNC allocation (1 000 000 KVNC per year for 8 years, linear). The allocation starts at `vested = 0`. It is not an 8 000 000 KVNC genesis balance.
-3. **Bootstrap seed identities** — 1 to 20 entries. Each entry is a PRO-21 address plus a 32-byte Ed25519 public key. Allocation is 0 KVNC. The `[[validator]]` table name is the file format. The entry is a bootstrap seed, and the file has no `stake` field.
-
-`[[validator]]` on chain ID 1 carries no vote key, no VRF key, and no stake. PRO-7 (VRF leader election) stays frozen. Legacy Mysticeti constants remain in the tree and stay non-consensus.
+3. **Seed node identities** — 1 to 20 entries. Each entry is a PRO-21 address plus a 32-byte Ed25519 public key with 0 KVNC allocation (`[[validator]]` is the legacy TOML table name preserved for genesis-digest compatibility; it confers no consensus role or stake).
 
 The committed file `mainnet/genesis.json` is an unusable template. It still contains `PLACEHOLDER_MAINNET_*` tokens. This ceremony replaces that template only after Toni supplies real addresses and a later change commits the output. This document does not edit `mainnet/genesis.json`.
 
@@ -109,7 +107,7 @@ After the public material is copied, shut the air-gapped machine down. Wipe any 
 
 ## 6. Key generation
 
-The CLI binary is `kovanica` (package `kovanica-cli`). `kovanica key generate` is not a command. `generate-validators` is a devnet example: it writes stake, writes a faucet file, and prints seeds. Do not run it for mainnet.
+The CLI binary is `kovanica` (package `kovanica-cli`). `kovanica key generate` is not a command. Use `kovanica keygen` or `kovanica import-key` below.
 
 ### 6.1 Fresh keystore (OS CSPRNG)
 

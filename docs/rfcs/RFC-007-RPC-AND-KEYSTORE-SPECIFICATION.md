@@ -104,16 +104,13 @@ kovanica_getPendingTransactions() -> Vec<TransactionObject>
 kovanica_estimateFee(tx) -> "0x..."
 ```
 
-### 4.3 DAG, konsenzus i validatori
+### 4.3 DAG, rudarenje i sinkronizacija
 
 ```
-kovanica_getValidators() -> Vec<ValidatorInfo>
-kovanica_getStake(validator_address) -> StakeObject
-kovanica_getRewards(delegator, validator) -> "0x..."
-kovanica_getLeaderSchedule(count) -> Vec<LeaderScheduleSlot>
-kovanica_getCommittee(epoch) -> CommitteeObject
-kovanica_getLeaderHeader(round) -> LeaderHeaderObject
-kovanica_getCommitSeals(height) -> Vec<CommitSeal>
+kovanica_getMiningInfo() -> MiningInfo
+kovanica_getDagTips() -> DagTips
+kovanica_syncStatus() -> SyncStatus
+kovanica_getBlockHeaderByNumber(height) -> BlockHeaderObject
 ```
 
 ### 4.4 WebSocket pretplate (`/ws`)

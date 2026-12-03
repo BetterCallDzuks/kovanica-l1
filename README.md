@@ -5,7 +5,7 @@ A clean, from-scratch Rust Layer-1 blockchain implementing **Hybrid PoW + GHOSTD
 > [!IMPORTANT]
 > **Protocol Status & Frozen Canonical Identity:**
 > - **Status:** Mainnet Release Candidate / Freeze (`v1.0.0-mainnet`, launching `1.1.2027`). Not yet audited by an external security firm — do not use with real value.
-> - **Canonical Tags:** Mainnet (Chain `1`) `1-f35df34c92001436` · Testnet (Chain `2`, live `v0.3.0-node`) `2-24cdb5fadd98b207` · Devnet (Chain `3`) local/dev only.
+> - **Canonical Tags:** Mainnet (Chain `1`) `1-f35df34c92001436` · Testnet (Chain `2`, `v1.0.2-node`) `2-24cdb5fadd98b207` · Devnet (Chain `3`) local/dev only.
 > - **Binding Rules:** All frozen tokenomics parameters, consensus constants, and agent boundaries are binding per [`AGENTS.md`](AGENTS.md) and [`docs/AGENT-RULES.md`](docs/AGENT-RULES.md).
 
 ---
@@ -32,19 +32,14 @@ A clean, from-scratch Rust Layer-1 blockchain implementing **Hybrid PoW + GHOSTD
 Kovanica is engineered from scratch in Rust for high throughput and predictable low latency, designed to run comfortably on standard 2–4 GB RAM virtual servers:
 
 1. **Hybrid PoW + GHOSTDAG Consensus:**
-   - Pure **Hybrid PoW + GHOSTDAG** consensus architecture (per Toni 2026-11-05 lock; **NO stake for consensus**; stake/delegate/unstake/claim/commission are refused fail-closed per #233).
-   - There are **no validators and no validator committee** in the kovanica-mainnet (chain ID 1) and kovanica-testnet (chain ID 2) consensus. The `[[validator]]` table in a genesis file lists **bootstrap identities** (seed node keys); the table name is leftover format, not a consensus role.
+   - Pure **Hybrid PoW + GHOSTDAG** consensus architecture (**NO stake in consensus**, **no validators**, **no validator committee**).
    - Target block duration: `4,000 ms` (4 s) (`TARGET_BLOCK_MS = 4000`), GHOSTDAG parameter $K=5$ (`GHOSTDAG_K = 5`).
    - PoW algorithm: **KovanicaHash** (BLAKE3 + 2 MiB memory mix; formal external security audit required before mainnet activation).
-   - Dynamic Difficulty Adjustment (DAA): easiest target `0x1f00_ffff` on kovanica-mainnet (chain ID 1); easiest target `0x1f7f_ffff`, hardest target `0x1e00_ffff` on kovanica-testnet (chain ID 2) and kovanica-devnet (chain ID 3) (#242).
+   - Dynamic Difficulty Adjustment (DAA): easiest target `0x1f00_ffff` on kovanica-mainnet (chain ID 1); easiest target `0x1f7f_ffff`, hardest target `0x1e00_ffff` on kovanica-testnet (chain ID 2) and kovanica-devnet (chain ID 3).
    - GHOSTDAG sub-DAG topological sort for transactions; uncoloured (non-blue) blocks are safely recycled back to the mempool without transaction loss.
-   - Legacy Mysticeti wave parameters (`WAVE_LENGTH = 3`, 12 s commit cycle) remain preserved in tree behind feature flags.
-2. **Account Model & Staking:**
-   - Account-based ledger tracking nonces, balances, contract storage, and legacy staking state.
-   - Staking parameters (legacy / non-consensus under hybrid, retained for the retired Mysticeti path only): minimum self-stake of **50,000 KVNC** (`MIN_VALIDATOR_STAKE`), minimum delegation of **50,000 KVNC** (`MIN_DELEGATION`), and the old committee sizing. None of these selects block producers on kovanica-mainnet (chain ID 1) and kovanica-testnet (chain ID 2). Staking operations return Err and are rejected fail-closed on hybrid networks (#233).
-   - Legacy: deterministic committee epoch rotation every **8 hours** (`EPOCH_ROUNDS = 7,200` DAG rounds = `EPOCH_LEADER_HEIGHTS = 2,400` committed leader heights).
-   - Legacy: stake unbonding cooldown of **100,000 committed leader blocks** ($\approx 13.9$ days at 12 s/leader).
-   - Legacy: evidence-based slashing (RFC-010) with a fixed 500 bps (5%) penalty and 7,200 committed leader heights jail (`JAIL_ROUNDS = 7,200`, $\approx 1$ day = 3 epochs). `SLASHING_ACTIVE_FROM_ROUND = 0` since P4-6 (active from genesis), but hybrid networks have no staking validator set, so no slash can fire.
+2. **Account Model:**
+   - Account-based ledger tracking nonces, balances, and Wasmi smart contract storage.
+   - Block production is 100% permissionless PoW mining (no staking, no delegation, no slashing, no epoch committee rotation).
 3. **Execution & WebAssembly Runtime:**
    - Deterministic smart contract sandbox powered by **Wasmi** (v0.40) with instruction-level fuel metering, strict memory paging limits (256 pages = 16 MiB, `DEFAULT_CONTRACT_MEMORY_PAGES = 256`), and isolated host call ABI (`Host` trait).
    - Native built-in contracts with shared execution semantics: **HTLC** (hash time-locked swaps), **Vault** (linear/cliff vesting), **Multisig** ($M$-of-$N$ threshold multi-signature), **Token** (fungible token standard), and **Name Registry** (RFC-008 decentralized comms naming).
@@ -67,22 +62,14 @@ Canonical parameters implemented in `crates/kovanica-staking/src/lib.rs` and doc
 | **Total Supply** | **90,200,000 KVNC** | Hard maximum supply ceiling (`90_200_000 * 10^9` atoms) |
 | **Decimals** | **9** | Smallest unit: 1 atom = $10^{-9}$ KVNC |
 | **Founder Premine** | **200,000 KVNC** | Allocated at genesis to the founder address |
-| **Genesis Validator Allocation** | **0 KVNC** | Retired with the PoA/hybrid decision: there is no stake in the consensus path, and the former 1,000,000 KVNC is folded into the mining budget |
 | **Treasury Allocation** | **8,000,000 KVNC** | Linear vesting over 8 years (1,000,000 KVNC/year) for development and grants |
 | **Mining Subsidy Budget** | **82,000,000 KVNC** | Derived subsidy pool: $90.2\text{M} - 0.2\text{M} - 8\text{M} = 82\text{M}$ KVNC (`NoStake82M`) |
 | **Initial Block Reward** | **2.5 KVNC** | Minted on committed blocks to the block author ($5 \times 10^9 / 2$ atoms) |
 | **Subsidy Era Length** | **8,200,000 blocks** | Rewarded blocks per era (`SUBSIDY_ERA_BLOCKS_NO_STAKE_82M`) |
 | **Reward Decay Rate** | **$\times 3/4$** | Emission multiplies by $3/4$ (25% decay) at each era boundary |
-| **Fee Split** | **3/4 burn, 1/4 miner** | On kovanica-mainnet (chain ID 1) and kovanica-testnet (chain ID 2) (`NoStake82M`); 100% burned on kovanica-devnet (chain ID 3, including local single-node testing) |
+| **Fee Split** | **3/4 burn, 1/4 miner** | On kovanica-mainnet (chain ID 1) and kovanica-testnet (chain ID 2) (`NoStake82M`); 100% burned on kovanica-devnet (chain ID 3) |
 | **DAA Targets** | **Chain-specific** | kovanica-mainnet (chain ID 1) easiest `0x1f00_ffff`; kovanica-testnet (chain ID 2) and kovanica-devnet (chain ID 3) easiest `0x1f7f_ffff`, hardest `0x1e00_ffff` |
-| **Minimum Validator Stake** | **50,000 KVNC** | `MIN_VALIDATOR_STAKE`; legacy / non-consensus — kovanica-mainnet (chain ID 1) and kovanica-testnet (chain ID 2) have no validator committee |
-| **Minimum Delegation** | **50,000 KVNC** | `MIN_DELEGATION`; legacy / non-consensus |
-| **Active Validator Set** | **None on hybrid** | Legacy field: uncapped stake set; hybrid networks (kovanica-mainnet and kovanica-testnet) operate without validators |
-| **Unbonding Period** | **100,000 blocks** | Legacy / non-consensus: committed leader blocks ($\approx 13.9$ days at 12 s/leader) |
-| **Jail Duration** | **7,200 blocks** | Committed leader heights (`JAIL_ROUNDS`, $\approx 1$ day = 3 epochs; legacy) |
-| **Epoch Duration** | **8 hours** | 7,200 DAG rounds = 2,400 committed leader heights (independent of era; legacy) |
-| **Slashing Penalty** | **500 bps (5%)** | Legacy / non-consensus: active from genesis (`SLASHING_ACTIVE_FROM_ROUND = 0`, P4-6), but hybrid networks have no staking validator to slash |
-| **Light-Node Reward Share** | **20% (2,000 bps)** | Escrowed for light-node witnesses across 32 winning slots per epoch |
+| **Light-Node Reward Share** | **20% (2,000 bps)** | Escrowed for light-node witnesses across 32 winning slots |
 | **Target Block Duration** | **4,000 ms (4 s)** | Target block interval (`TARGET_BLOCK_MS = 4000`), GHOSTDAG parameter $K=5$ |
 
 ---
@@ -100,7 +87,7 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 │   ├── kovanica-comms-core    # Canonical comms identity derivation
 │   ├── kovanica-comms-crypto  # 1:1 E2E message encryption (X25519 + XChaCha20-Poly1305)
 │   ├── kovanica-comms-relay   # Store-and-forward relay server for opaque comms envelopes
-│   ├── kovanica-consensus     # GHOSTDAG ordering & committer (legacy Mysticeti wave/leader code retained)
+│   ├── kovanica-consensus     # Hybrid PoW + GHOSTDAG ordering, LWMA DAA & committer
 │   ├── kovanica-consensus-sim # [STUB] Consensus simulation scenario harness placeholder
 │   ├── kovanica-contract-sdk  # WASM smart contract SDK and storage helpers
 │   ├── kovanica-crypto        # Ed25519, BLAKE3, and Ristretto255 ECVRF cryptographic primitives
@@ -133,7 +120,7 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 │   ├── kovanica-runtime       # Wasmi WebAssembly engine and gas metering
 │   ├── kovanica-sdk           # Client SDK and contract interfaces
 │   ├── kovanica-snapshot      # State snapshot export/verify/import CLI tool
-│   ├── kovanica-staking       # Emission curves (live) + legacy staking/validator/slashing state
+│   ├── kovanica-staking       # Emission curves, subsidy decay, and light-node reward math
 │   ├── kovanica-storage       # redb embedded storage engines, state trees, and block store
 │   ├── kovanica-sync          # [STUB] Block/snapshot sync trait definitions
 │   ├── kovanica-token         # Standardized fungible token contract and AMM pool
@@ -148,9 +135,9 @@ The monorepo is organized into 47 workspace crates (41 active, 6 stubs), 4 TypeS
 ├── apps/                      # Pointer to BetterCallDzuks/kovanica-apps (client apps extracted)
 │   └── README.md              # Links to Android, iOS, and Tauri desktop applications repo
 ├── docs/                      # Technical specifications, RFCs, ADRs, and guides
-│   ├── adr/                   # Architecture Decision Records (0001 Weighted Consensus [superseded], 0002 Keystore, 0003 Hybrid PoW + GHOSTDAG)
+│   ├── adr/                   # Architecture Decision Records (0002 Keystore, 0003 Hybrid PoW + GHOSTDAG)
 │   ├── design/                # In-depth designs (Stratum V1 miner compatibility)
-│   └── rfcs/                  # Wire protocol RFCs (RFC-001 through RFC-011)
+│   └── rfcs/                  # Wire protocol RFCs (RFC-001, RFC-004 through RFC-008)
 ├── ops/                       # Docker compose, genesis ceremony, benchmark, and monitoring configs
 └── scripts/                   # Validation, hook installation, and build helper scripts
 ```

@@ -33,7 +33,7 @@
 | `seed1.kovanica.io` | — | — | Legacy; do not use |
 | `seed3.kovanica.io` | — | — | Legacy; do not use |
 
-All validator and regular nodes should configure the canonical name through
+All full nodes, miners, and seed nodes should configure the canonical name through
 `dns_seeds`:
 
 ```bash
@@ -113,7 +113,7 @@ The console is the interactive site. The explorer stays read-only. Browser calls
 |------|--------|
 | Block known malicious IPs (Threat Intelligence) | Block |
 | Rate limit `/rpc` to 100 req/min per IP | Challenge |
-| Allow all traffic from known validator IPs | Allow |
+| Allow all traffic from known seed node IPs | Allow |
 
 ### SSL/TLS
 
@@ -195,10 +195,10 @@ curl -fsSL https://get.docker.com | sh
 git clone https://github.com/BetterCallDzuks/kovanica-l1.git
 cd kovanica
 
-# Generate validator keys (offline, one-time)
-./ops/docker/validators/generate.sh
+# Generate persistent P2P seed key (offline, one-time)
+./ops/testnet/gen-p2p-key.sh
 
-# Run seed node (no validator key, no mining)
+# Run seed node (no mining)
 docker compose -f docker-compose.seed.yml up -d
 ```
 
@@ -250,9 +250,9 @@ volumes:
 7. [ ] For mainnet: provision **3+** seed hosts and add 3+ A records under `mainnet.kovanica.online`
 
 ### Phase 2: Genesis Ceremony (T-1 week, Hybrid PoW + GHOSTDAG, NoStake82M)
-1. [ ] Collect bootstrap seed public keys (zero stake) via PR
-2. [ ] Run `ops/genesis/ceremony.sh` to generate `genesis_validators.toml` with bootstrap identities (0 stake) and `genesis_validators.toml`
-3. [ ] Cut canonical genesis bundle `kovanica-testnet-genesis.tar.gz` (`genesis_validators.toml`, `funded_accounts.toml`) and verify `SHA256SUMS` + embedded `expected-tag: 2-24cdb5fadd98b207`
+1. [ ] Collect public seed P2P identities (zero stake) via PR
+2. [ ] Run `ops/genesis/ceremony.sh` to generate the canonical genesis inputs (`genesis_validators.toml` wire filename with zero-stake seed entries)
+3. [ ] Cut canonical genesis bundle `kovanica-testnet-genesis.tar.gz` and verify `SHA256SUMS` + embedded `expected-tag: 2-24cdb5fadd98b207`
 4. [ ] Verify genesis tag via `kovanica-node network-tag` matches `2-24cdb5fadd98b207` across all nodes
 
 ### Phase 3: Testnet Launch (T-0)

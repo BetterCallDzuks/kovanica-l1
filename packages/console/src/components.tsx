@@ -21,7 +21,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </NavLink>
           <NavLink to="/account">Account</NavLink>
           <NavLink to="/transfer">Transfer</NavLink>
-          <NavLink to="/stake">Stake</NavLink>
           <NavLink to="/activity">Activity</NavLink>
           <NavLink to="/contracts">Contracts</NavLink>
           {session.network.faucetUrl ? <NavLink to="/faucet">Faucet</NavLink> : null}
