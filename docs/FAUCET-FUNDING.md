@@ -2,7 +2,7 @@
 
 The chain-2 genesis is frozen. `testnet/chain2/funded_accounts.toml` is a genesis
 input: its balances are baked into the genesis digest, and the digest is what
-produces the network tag `2-24cdb5fadd98b207`. Adding the current faucet address
+produces the network tag `2-cacc3b6fc60b798b`. Adding the current faucet address
 to that file would change the tag, so it is **not** a usable top-up path on a
 live chain. Top-ups are ordinary on-chain transfers from an already-funded
 account.
@@ -238,12 +238,12 @@ key derives to those addresses either.
 Both `GET /health` and `POST /faucet` return network identity headers (also exposed via CORS `Access-Control-Expose-Headers`):
 
 - `X-Kovanica-Chain-Id`: active chain ID (`2` on testnet).
-- `X-Kovanica-Network-Tag`: canonical network tag (`2-24cdb5fadd98b207` on Chain 2).
+- `X-Kovanica-Network-Tag`: canonical network tag (`2-cacc3b6fc60b798b` on Chain 2).
 
 ### Prometheus Alerting & Cluster Monitor
 
 - Prometheus alert rules for the faucet (and indexer) live in [`ops/monitoring/kovanica-faucet-indexer-alerts.yml`](../ops/monitoring/kovanica-faucet-indexer-alerts.yml), including `FaucetLowBalance` (`faucet_balance_atoms < 100000000000`, i.e. 100 KVNC), `FaucetHighRejectionRate`, and `FaucetRateLimitSpike`.
-- Automated health verification can be run with [`ops/monitoring/check-cluster.py`](../ops/monitoring/check-cluster.py) using `--faucet-health-url <url>`, which checks `/health` status, `X-Kovanica-Chain-Id`, canonical tag `2-24cdb5fadd98b207`, and the minimum balance floor.
+- Automated health verification can be run with [`ops/monitoring/check-cluster.py`](../ops/monitoring/check-cluster.py) using `--faucet-health-url <url>`, which checks `/health` status, `X-Kovanica-Chain-Id`, canonical tag `2-cacc3b6fc60b798b`, and the minimum balance floor.
 
 ## Secret hygiene findings (resolved in P3-6)
 

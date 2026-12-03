@@ -71,9 +71,9 @@ pub const NETWORK_TAG_HEADER: &str = "x-kovanica-network-tag";
 /// HTTP response header carrying the node's decimal chain ID.
 pub const CHAIN_ID_HEADER: &str = "x-kovanica-chain-id";
 /// Canonical frozen mainnet network tag (`chain_id = 1`).
-const CANONICAL_MAINNET_NETWORK_TAG: &str = "1-f35df34c92001436";
+const CANONICAL_MAINNET_NETWORK_TAG: &str = "1-9b919beb41437b4e";
 /// Canonical frozen testnet network tag (`chain_id = 2`).
-const CANONICAL_TESTNET_NETWORK_TAG: &str = "2-24cdb5fadd98b207";
+const CANONICAL_TESTNET_NETWORK_TAG: &str = "2-cacc3b6fc60b798b";
 
 /// Fixed latency histogram bucket upper bounds (in milliseconds) for JSON-RPC
 /// request handling (`rpc_handler_duration_seconds`).
@@ -2447,7 +2447,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut rpc_state = state(&dir, unlimited(), open_auth());
         rpc_state.sync_status = Some(Arc::new(|| SyncStatus {
-            network_tag: Some("2-24cdb5fadd98b207".to_string()),
+            network_tag: Some("2-cacc3b6fc60b798b".to_string()),
             ..SyncStatus::default()
         }));
         let srv = RpcServer::new(
@@ -2485,7 +2485,7 @@ mod tests {
                 .headers()
                 .get("X-Kovanica-Network-Tag")
                 .and_then(|v| v.to_str().ok()),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
 
         // `/health` response carries both headers (both healthy 200 and degraded 503).
@@ -2507,7 +2507,7 @@ mod tests {
                 .headers()
                 .get("X-Kovanica-Network-Tag")
                 .and_then(|v| v.to_str().ok()),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
 
         // Without sync_status, fallback resolves canonical mainnet/testnet tags cleanly.

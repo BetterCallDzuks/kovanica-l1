@@ -19,10 +19,10 @@ use crate::rpc::RpcClient;
 pub const HEADER_FILE: &str = "last-header.json";
 
 /// Canonical network tag for Kovanica Mainnet (chain 1).
-pub const CANONICAL_MAINNET_TAG: &str = "1-f35df34c92001436";
+pub const CANONICAL_MAINNET_TAG: &str = "1-9b919beb41437b4e";
 
 /// Canonical network tag for Kovanica Testnet (chain 2).
-pub const CANONICAL_TESTNET_TAG: &str = "2-24cdb5fadd98b207";
+pub const CANONICAL_TESTNET_TAG: &str = "2-cacc3b6fc60b798b";
 
 /// Maximum header lag considered fully synced when at least one verified peer is connected.
 const SYNCED_MAX_LAG_HEADERS: u64 = 2;
@@ -290,7 +290,7 @@ mod tests {
         assert!(testnet_with_mainnet.contains(CANONICAL_TESTNET_TAG));
 
         assert!(verify_canonical_network_tag(1, "1-deadbeefdeadbeef").is_err());
-        assert!(verify_canonical_network_tag(1, " 1-f35df34c92001436 ").is_err());
+        assert!(verify_canonical_network_tag(1, " 1-9b919beb41437b4e ").is_err());
         assert!(verify_canonical_network_tag(1, "").is_err());
         assert!(verify_canonical_network_tag(2, "2-deadbeefdeadbeef").is_err());
         assert!(verify_canonical_network_tag(2, "").is_err());

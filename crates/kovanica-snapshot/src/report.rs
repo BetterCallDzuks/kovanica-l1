@@ -123,7 +123,7 @@ pub struct SnapshotManifest {
     /// Chain ID (e.g. `1` mainnet, `2` testnet, `3` devnet), if recorded.
     #[serde(default, alias = "chainId")]
     pub chain_id: Option<u64>,
-    /// Canonical network tag (e.g. `1-f35df34c92001436`), if recorded.
+    /// Canonical network tag (e.g. `1-9b919beb41437b4e`), if recorded.
     #[serde(default, alias = "networkTag")]
     pub network_tag: Option<String>,
     /// Committed-leader height represented by the snapshot, if recorded.
@@ -540,7 +540,7 @@ mod tests {
         let manifest = SnapshotManifest {
             version: Some(1),
             chain_id: Some(1),
-            network_tag: Some("1-f35df34c92001436".to_string()),
+            network_tag: Some("1-9b919beb41437b4e".to_string()),
             height: Some(42_000),
             state_root: Some(format!("0x{}", "ab".repeat(32))),
             chunks: vec![
@@ -585,7 +585,7 @@ mod tests {
         assert_eq!(summary.manifest_file, "manifest.json");
         assert_eq!(summary.format_version, Some(1));
         assert_eq!(summary.chain_id, Some(1));
-        assert_eq!(summary.network_tag.as_deref(), Some("1-f35df34c92001436"));
+        assert_eq!(summary.network_tag.as_deref(), Some("1-9b919beb41437b4e"));
         assert_eq!(summary.height, Some(42_000));
         assert_eq!(summary.state_root, Some("ab".repeat(32)));
         assert_eq!(summary.chunk_count, 2);
@@ -675,7 +675,7 @@ mod tests {
         let manifest_json = r#"{
             "version": 2,
             "chainId": 2,
-            "networkTag": "2-24cdb5fadd98b207",
+            "networkTag": "2-cacc3b6fc60b798b",
             "height": 123456,
             "stateRoot": "0x1111111111111111111111111111111111111111111111111111111111111111",
             "files": [
@@ -700,7 +700,7 @@ mod tests {
             assert_eq!(summary.manifest_file, "snapshot-manifest.json");
             assert_eq!(summary.format_version, Some(2));
             assert_eq!(summary.chain_id, Some(2));
-            assert_eq!(summary.network_tag.as_deref(), Some("2-24cdb5fadd98b207"));
+            assert_eq!(summary.network_tag.as_deref(), Some("2-cacc3b6fc60b798b"));
             assert_eq!(summary.height, Some(123_456));
             assert_eq!(summary.state_root, Some("11".repeat(32)));
             assert_eq!(summary.chunk_count, 2);

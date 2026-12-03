@@ -56,7 +56,7 @@ All files under `mainnet/` were verified read-only against `mainnet/SHA256SUMS` 
 | `mainnet/SHA256SUMS` | `e6b79bf81ab0243e7953565ab553ba72ca5f6920a31be48dd4fb53945c622f42` | Manifest |
 
 ### Frozen Mainnet Genesis Invariants Checked (Read-Only)
-- **Frozen Mainnet Network Tag:** `1-f35df34c92001436` (consistent across [`AGENT-RULES.md`](AGENT-RULES.md), [`MAINNET-FREEZE-CHECKLIST.md`](MAINNET-FREEZE-CHECKLIST.md), and [`MAINNET-RUNBOOK.md`](MAINNET-RUNBOOK.md))
+- **Frozen Mainnet Network Tag:** `1-9b919beb41437b4e` (consistent across [`AGENT-RULES.md`](AGENT-RULES.md), [`MAINNET-FREEZE-CHECKLIST.md`](MAINNET-FREEZE-CHECKLIST.md), and [`MAINNET-RUNBOOK.md`](MAINNET-RUNBOOK.md))
 - **Chain ID:** `1` (`kovanica-mainnet`)
 - **Emission Policy:** `no-stake-82m` (`mining_subsidy_budget_kovanica = 82_000_000`, `founder_premine_kovanica = 200_000`, `genesis_validator_allocation_kovanica = 0`, `total_staked = 0`, 5 seed entries with `stake = 0`)
 - **Genesis Block Digest:** `db095f9db7ade0026299a516debc05812abfea84933b9a0e62bf5e28708df431` (`round = 0`, `parents = []`, `transactions = []`)

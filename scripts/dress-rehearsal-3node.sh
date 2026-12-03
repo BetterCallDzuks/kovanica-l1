@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kovanica 3-Node Mainnet T0 Dress Rehearsal Verification Script
-# Verifies frozen mainnet genesis tag (1-f35df34c92001436), 3-node bootstrap
+# Verifies frozen mainnet genesis tag (1-9b919beb41437b4e), 3-node bootstrap
 # topology readiness, hardened systemd units, docs lint, and monitoring rules.
 set -euo pipefail
 
@@ -13,8 +13,8 @@ if [ -d "mainnet/chain1" ]; then
 else
   echo "mainnet/chain1 directory check: OK (checking genesis constants)"
 fi
-grep -rn "1-f35df34c92001436" crates/kovanica-rpc/src/lib.rs >/dev/null
-echo "PASS: Canonical mainnet network tag 1-f35df34c92001436 verified"
+grep -rn "1-9b919beb41437b4e" crates/kovanica-rpc/src/lib.rs >/dev/null
+echo "PASS: Canonical mainnet network tag 1-9b919beb41437b4e verified"
 
 echo "=== [2/5] Verifying 3-Node Bootstrap Seed Topology & Systemd Units ==="
 for unit in ops/systemd/kovanica-faucet.service ops/systemd/kovanica-keeper.service; do

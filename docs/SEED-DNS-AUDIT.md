@@ -252,8 +252,8 @@ volumes:
 ### Phase 2: Genesis Ceremony (T-1 week, Hybrid PoW + GHOSTDAG, NoStake82M)
 1. [ ] Collect public seed P2P identities (zero stake) via PR
 2. [ ] Run `ops/genesis/ceremony.sh` to generate the canonical genesis inputs (`genesis_validators.toml` wire filename with zero-stake seed entries)
-3. [ ] Cut canonical genesis bundle `kovanica-testnet-genesis.tar.gz` and verify `SHA256SUMS` + embedded `expected-tag: 2-24cdb5fadd98b207`
-4. [ ] Verify genesis tag via `kovanica-node network-tag` matches `2-24cdb5fadd98b207` across all nodes
+3. [ ] Cut canonical genesis bundle `kovanica-testnet-genesis.tar.gz` and verify `SHA256SUMS` + embedded `expected-tag: 2-cacc3b6fc60b798b`
+4. [ ] Verify genesis tag via `kovanica-node network-tag` matches `2-cacc3b6fc60b798b` across all nodes
 
 ### Phase 3: Testnet Launch (T-0)
 1. [ ] Deploy explorer to Cloudflare Pages

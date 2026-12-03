@@ -1,7 +1,7 @@
 # Testnet seed nodes — kovanica L1
 
 **Network:** kovanica-testnet (chain ID 2). Node release: `v0.3.0-node`.
-**Network Tag:** `2-24cdb5fadd98b207`
+**Network Tag:** `2-cacc3b6fc60b798b`
 **Topology:** 3+ seed hosts behind one grey-cloud DNS name (target; no hosts are live as of 2026-11-30)
 **External peers:** bootstrap at `testnet.kovanica.online:8000`. The name resolves to every seed IP; nodes try each address.
 **P2P:** TCP 8000, libp2p swarm
@@ -120,7 +120,7 @@ For mainnet DNS seed requirements, see [docs/SEED-DNS-AUDIT.md](SEED-DNS-AUDIT.m
 - published release (`v0.3.0-node`, commit `04d8984`):
   - `kovanica-node-x86_64-linux.tar.gz` (`sha256: 2884581ec663da35ce5481292f8ad20ca6fa787df907e1468eb9479f52e59cf8`)
   - `kovanica-node-aarch64-linux.tar.gz` (`sha256: ee32f7d43ec3ef3a1b12e971a4536edde52e71ab4549fe3eee115893565a5458`)
-  - `kovanica-testnet-genesis.tar.gz` (`sha256: 5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`, `expected-tag: 2-24cdb5fadd98b207`)
+  - `kovanica-testnet-genesis.tar.gz` (`sha256: 5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`, `expected-tag: 2-cacc3b6fc60b798b`)
 
 ### Data dirs
 

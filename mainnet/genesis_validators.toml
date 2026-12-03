@@ -2,24 +2,24 @@
 # Network: mainnet (chain_id = 1)
 chain_id = 1
 emission_policy = "no-stake-82m"
-treasury_address = "kvncd2xkjdt78kyqc4ekret0wr3dnnrr3wyxdwmykkwujrpp3l3l6p80mk2dgdag"
+treasury_address = "kvncy28vyfjt70w255k955dc0hye2j7tpvqamkfxqa9h33gwynjycvuz9czgmdag"
 
 [[validator]]
-address = "kvnc573eeuygr5v3hu8gl0535qxncqhsl7hxtv8nhmv7tttfeapjzf862yyfhdag"
-public_key = "a7a39cf0881d191bf0e8fbe91a00d3c02f0ffae65b0f3bed9e5ad69cf432124f"
+address = "kvnc5arjantunlr4tnxa5qef5ldewmmn4qfh228yvv2enu46q04wmnmfqcxmfdag"
+public_key = "a7472ecd7c9fc755ccdda0329a7db976f73a8137528e4631599f2ba03eaedcf6"
 
 [[validator]]
-address = "kvncptvpt0vhyk74f23lag5z898ylvh3hkv4jvmx3e39nrk2n9xma20ugh2cmdag"
-public_key = "0ad815bd9725bd54aa3fea282394e4fb2f1bd995933668e62598eca994dbea9f"
+address = "kvnc722jlyxtpzyltkt0t859cpphkpzw5x0cfqszyxqa5s3jghrul5ttmcad4dag"
+public_key = "f2952f90cb0889f5d96f59e85c0437b044ea19f8482022181da423245c7cfd16"
 
 [[validator]]
-address = "kvncsk4uvj506kw2g5mpn2v3drtqu30c06r9ghmk4wxxrxc8nhepnfa24dlf3dag"
-public_key = "85abc64a8fd59ca453619a99168d60e45f87e86545f76ab8c619b079df219a7a"
+address = "kvncyrh872vt6ev8rktdu67g48cejtyrt30w72xnzg02cpq39jpzvkl6ttn0rdag"
+public_key = "20ee7f298bd65871d96de6bc8a9f1992c835c5eef28d3121eac04112c82265bf"
 
 [[validator]]
-address = "kvncysusmuz0epnql463yslql795wgxqzfap43hltnu4ya9dyug22vh76hf8ddag"
-public_key = "24390df04fc8660fd751243e0ff8b4720c0127a1ac6ff5cf95274ad2710a532f"
+address = "kvncrryxc7sleha8zft9y9q66sjt4wgkzw4zpum02hc3z6mhpv5l0yx7p9mqvdag"
+public_key = "18c86c7a1fcdfa7125652141ad424bab91613aa20f36f55f1116b770b29f790d"
 
 [[validator]]
-address = "kvnc25mc4x5tsc5kpgkapltqnkt7zpz0vjnq9sd09yuhkv5l385gzh5zdxe6rdag"
-public_key = "55378a9a8b862960a2dd0fd609d97e1044f64a602c1af29397b329f89e8815e8"
+address = "kvncfzxka9v4d28d28rgrcx6u0k85v87pwcl7nz83l9ek28p4gwtwx5cnqrj6dag"
+public_key = "488d6e95956a8ed51c681e0dae3ec7a30fe0bb1ff4c478fcb9b28e1aa1cb71a9"

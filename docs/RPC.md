@@ -178,7 +178,7 @@ When the mempool is empty (`pending_count == 0`), `min_fee_per_byte`, `p50_fee_p
 
 - **HTTP Identity Headers** (attached to `/rpc` and `/health` and exposed via `Access-Control-Expose-Headers`):
   - `X-Kovanica-Chain-Id`: decimal chain ID (`1` Mainnet, `2` Testnet, `3` Devnet)
-  - `X-Kovanica-Network-Tag`: canonical network tag (`1-f35df34c92001436` for Chain 1, `2-24cdb5fadd98b207` for Chain 2)
+  - `X-Kovanica-Network-Tag`: canonical network tag (`1-9b919beb41437b4e` for Chain 1, `2-cacc3b6fc60b798b` for Chain 2)
   - `X-Kovanica-Rpc-Version`: `kovanica-rpc` crate version
 - **JSON-RPC 2.0 Batching**: `POST /rpc` accepts bounded JSON-RPC 2.0 batch arrays (up to 32 items) with per-item error isolation.
 - **OpenMetrics (`/metrics`)**: Exports `rpc_handler_duration_seconds`, `rpc_slow_requests_total`, `rpc_get_logs_blocks_scanned_total`, `rpc_get_logs_results_total`, `rpc_get_logs_truncated_total`, `rpc_tx_submitted_total`, `rpc_tx_rejected_total`, `rpc_batch_requests_total`, and `rpc_batch_items_total` (see `ops/monitoring/kovanica-rpc-dashboard.json` and `ops/monitoring/kovanica-rpc-alerts.yml`).

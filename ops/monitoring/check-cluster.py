@@ -28,8 +28,8 @@ STALL_THRESHOLD_SECS = 60
 MIN_PEERS = 3
 
 CANONICAL_NETWORK_TAGS: dict[int, str] = {
-    1: "1-f35df34c92001436",
-    2: "2-24cdb5fadd98b207",
+    1: "1-9b919beb41437b4e",
+    2: "2-cacc3b6fc60b798b",
 }
 
 NETWORK_TAG_HEADER = "x-kovanica-network-tag"
@@ -444,7 +444,7 @@ def evaluate_faucet_health(
     Evaluate a kovanica-faucet /health response (JSON object or plain-text "OK")
     and optional HTTP response headers for:
     - healthy status ("ok" / "healthy")
-    - Chain 2 canonical network tag ("2-24cdb5fadd98b207")
+    - Chain 2 canonical network tag ("2-cacc3b6fc60b798b")
     - optional faucet balance floor (default: 100_000_000_000 atoms)
     """
     alerts: list[str] = []

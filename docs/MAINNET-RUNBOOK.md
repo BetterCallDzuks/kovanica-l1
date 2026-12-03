@@ -3,7 +3,7 @@
 > **Network:** kovanica-mainnet (chain ID `1`)
 > **Ticker:** KVNC (9 decimals; `1 KVNC = 10^9` atoms)
 > **Consensus:** Hybrid PoW + GHOSTDAG. Stake is not used for consensus.
-> **Status:** Operational runbook. Frozen parameters, ceremony addresses (`1-f35df34c92001436`), grey-cloud bootnode DNS (`mainnet.kovanica.online:8000`), public RPC hostname (`rpc.kovanica.online`), and treasury custody (single founder) are locked. Launch time is **2027-01-01 12:00 UTC**.
+> **Status:** Operational runbook. Frozen parameters, ceremony addresses (`1-9b919beb41437b4e`), grey-cloud bootnode DNS (`mainnet.kovanica.online:8000`), public RPC hostname (`rpc.kovanica.online`), and treasury custody (single founder) are locked. Launch time is **2027-01-01 12:00 UTC**.
 > **Consensus impact:** None. This runbook tells operators how to start clients. It does not change consensus bytes, genesis files, or a live deploy.
 
 Read [`AGENT-RULES.md`](AGENT-RULES.md) before acting on this document. Key generation and the genesis file set are in [`KEY-CEREMONY.md`](KEY-CEREMONY.md) and [`GENESIS-CEREMONY.md`](GENESIS-CEREMONY.md). Mining mechanics are in [`MINING.md`](MINING.md).
@@ -53,7 +53,7 @@ Confirm the binary matches this table. Operators do not override these in config
 | Public launch | 1.1.2027 |
 | Address | PRO-21: `kvnc` + 57 bech32 chars + `dag` |
 
-The DAA aims at 4 seconds and clamps to those two bit values. Operators do not write a target into the config. The testnet tag `2-24cdb5fadd98b207` and the testnet bounds `0x1f7fffff` / `0x1e00ffff` are chain ID 2. A mainnet node that prints that tag is on the wrong genesis.
+The DAA aims at 4 seconds and clamps to those two bit values. Operators do not write a target into the config. The testnet tag `2-cacc3b6fc60b798b` and the testnet bounds `0x1f7fffff` / `0x1e00ffff` are chain ID 2. A mainnet node that prints that tag is on the wrong genesis.
 
 ---
 
@@ -66,7 +66,7 @@ The offline mainnet genesis ceremony (`#290`) was executed on `2026-11-17` with 
 | Founder PRO-21 address | `kvnc2yuzlhwfvp7v44yje2cgtfy540q8vv6c780ug3xfel36kswhpwnfthzxvdag` (locked in `mainnet/genesis.json`) |
 | Treasury PRO-21 address | `kvncd2xkjdt78kyqc4ekret0wr3dnnrr3wyxdwmykkwujrpp3l3l6p80mk2dgdag` (locked in `mainnet/genesis.json`) |
 | Bootstrap seeds (address + 32-byte public key, count 1..=20, recommend 3–5) | **5 bootstrap seeds locked** in `mainnet/genesis_validators.toml` (`stake = 0`) |
-| Mainnet network tag `1-<16 hex chars>` | **`1-f35df34c92001436`** (ceremony executed 2026-11-17; bundle `/tmp/kovanica-mainnet-genesis.tar.gz` sha256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`) |
+| Mainnet network tag `1-<16 hex chars>` | **`1-9b919beb41437b4e`** (ceremony executed 2026-11-17; bundle `/tmp/kovanica-mainnet-genesis.tar.gz` sha256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`) |
 | DNS A/AAAA for `mainnet.kovanica.online` | **Verified grey-cloud + TCP `8000` OPEN** (2026-11-25 live DNS/TCP probe) |
 | Extra seed DNS names | **None** (single primary bootnode `mainnet.kovanica.online:8000`; confirmed Toni 2026-11-25) |
 | Public RPC hostname | **`rpc.kovanica.online`** (confirmed Toni 2026-11-25) |
@@ -245,7 +245,7 @@ There is no required peer count for consensus. The alert rules in [`ops/promethe
 
 ### 8.1 Operator CLI pre-flight & recovery reference
 
-Use `kovanica` (`kovanica-cli`) for pre-flight verification, incident triage, and offline recovery checks. Canonical network tags are `1-f35df34c92001436` (Chain 1 mainnet) and `2-24cdb5fadd98b207` (Chain 2 testnet).
+Use `kovanica` (`kovanica-cli`) for pre-flight verification, incident triage, and offline recovery checks. Canonical network tags are `1-9b919beb41437b4e` (Chain 1 mainnet) and `2-cacc3b6fc60b798b` (Chain 2 testnet).
 
 | Command | Purpose |
 |---|---|
@@ -254,14 +254,14 @@ Use `kovanica` (`kovanica-cli`) for pre-flight verification, incident triage, an
 | `kovanica snapshot verify <path> [--expected-chain-id <id>] [--json]` | Verifies a state/chain snapshot archive offline (integrity, checksums, and expected chain ID) before restoring a node. |
 | `kovanica address inspect <addr> [--expected-chain-id <id>] [--json]` | Validates and inspects a PRO-21 (`kvnc...dag` / `tknc...dag`) or 32-byte hex address offline, checking checksum and chain compatibility. |
 | `kovanica tx decode <hex> [--json]` | Decodes a raw signed/unsigned transaction hex payload offline for operator inspection prior to broadcast or incident analysis. |
-| `kovanica tx envelope encode\|decode` | Encodes or decodes compact air-gapped transaction envelopes (`kvnc-tx:v1:<base64url>`) with BLAKE3 integrity verification and canonical network-tag pinning (`1-f35df34c92001436` / `2-24cdb5fadd98b207`). |
+| `kovanica tx envelope encode\|decode` | Encodes or decodes compact air-gapped transaction envelopes (`kvnc-tx:v1:<base64url>`) with BLAKE3 integrity verification and canonical network-tag pinning (`1-9b919beb41437b4e` / `2-cacc3b6fc60b798b`). |
 
 ### 8.2 Cluster monitor & Prometheus alert rules
 
 - **Python cluster monitor ([`ops/monitoring/check-cluster.py`](../ops/monitoring/check-cluster.py)):** Checks Chain 2 seed `/health`, JSON-RPC 2.0 batch responses, and RPC identity headers (`X-Kovanica-Network-Tag`, `X-Kovanica-Rpc-Version`). Optional sidecar checks can be enabled with:
   - `--stratum-health-url <url>`: alerts on `"draining"` status or share rejection ratio > 10%, and warns when `active_workers == 0`.
   - `--indexer-health-url <url>`: checks `sync_state` (`synced` / `lagging` / `stalled`) and `lag_blocks` (> 10 warning, > 50 alert).
-  - `--faucet-health-url <url>`: verifies faucet `/health`, `X-Kovanica-Chain-Id`, canonical Chain 2 tag `2-24cdb5fadd98b207`, and balance floor.
+  - `--faucet-health-url <url>`: verifies faucet `/health`, `X-Kovanica-Chain-Id`, canonical Chain 2 tag `2-cacc3b6fc60b798b`, and balance floor.
 - **Prometheus alert rule files:**
   - [`ops/monitoring/kovanica-rpc-alerts.yml`](../ops/monitoring/kovanica-rpc-alerts.yml) — RPC availability, p95 latency, slow requests, batch rejections, WebSocket connection caps, and subscriber lag.
   - [`ops/monitoring/kovanica-stratum-alerts.yml`](../ops/monitoring/kovanica-stratum-alerts.yml) — Stratum gateway availability, share rejection ratio, zero workers, stuck graceful drain, VarDiff churn, TLS failures, stale templates, IP ban storms, and idle evictions.
@@ -271,7 +271,7 @@ Use `kovanica` (`kovanica-cli`) for pre-flight verification, incident triage, an
 
 `kovanica-lightnode` verifies committed-leader headers and enforces fail-closed canonical network tag checks before accepting headers:
 
-- **Canonical network tag verification:** On Chain 1 (`1-f35df34c92001436`) and Chain 2 (`2-24cdb5fadd98b207`), any mismatched or empty tag is rejected. Custom devnets require a non-empty network tag.
+- **Canonical network tag verification:** On Chain 1 (`1-9b919beb41437b4e`) and Chain 2 (`2-cacc3b6fc60b798b`), any mismatched or empty tag is rejected. Custom devnets require a non-empty network tag.
 - **Sync states (`LightnodeSyncState`):**
   - `Synced`: within 2 headers of the network head (`lag_headers <= 2`) with at least one verified peer.
   - `CatchingUp`: between 3 and 50 headers behind the network head (`3 <= lag_headers <= 50`) with at least one verified peer.
@@ -325,7 +325,7 @@ Leave `genesis_validators.toml`, `founder_premine.hex`, `bootnodes.toml`, the co
 
 ## 10. Launch checklist
 
-- [x] Ceremony sign-off in [`KEY-CEREMONY.md`](KEY-CEREMONY.md) is complete (`1-f35df34c92001436`, no remaining **OPEN** address).
+- [x] Ceremony sign-off in [`KEY-CEREMONY.md`](KEY-CEREMONY.md) is complete (`1-9b919beb41437b4e`, no remaining **OPEN** address).
 - [ ] `sha256sum -c SHA256SUMS` matches on every operator’s copy.
 - [ ] `network-tag` is the same `1-` value on every node.
 - [x] `mainnet.kovanica.online` resolves grey-cloud and accepts TCP `8000` (verified 2026-11-25).

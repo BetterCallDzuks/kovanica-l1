@@ -2,16 +2,16 @@
 # Network: testnet (chain_id = 2)
 chain_id = 2
 emission_policy = "no-stake-82m"
-treasury_address = "kvncqctcedn03kfascq6rcfrrqsdfu23nn83pr00hmvukvku82u2cgz0r5jkddag"
+treasury_address = "kvncvpga2cvwpq845qxgnr3aa8gagxlsr5x04ydwgas7ed7da5pcxuut5mecadag"
 
 [[validator]]
-address = "kvncda8z9guv8upj4lxhllyeefp7cwednkz822q7dlnrxmqs0xsde9u0g6890dag"
-public_key = "6f4e22a38c3f032afcd7ffc99ca43ec3b2d9d8475281e6fe6336c1079a0dc978"
+address = "kvncmn4pn3hthwp59zye9cvq2l57dv2dhzz44r6zf7m7wz6kddt8q7e6ftc9sdag"
+public_key = "dcea19c6ebbb834288992e18057e9e6b14db8855a8f424fb7e70b566b56707b3"
 
 [[validator]]
-address = "kvnc8kscelhl7vgjstrm539tvu6a7uye7qjl8cm45psxqd5s50uupuv9a49uydag"
-public_key = "3da18cfefff311282c7ba44ab6735df7099f025f3e375a060603690a3f9c0f18"
+address = "kvnckm95u2kc2tjzktuwup38th3n73yvnh39mq7ke948q5krgg0p7ern864hddag"
+public_key = "b6cb4e2ad852e42b2f8ee06275de33f448c9de25d83d6c96a7052c3421e1f647"
 
 [[validator]]
-address = "kvnc30f77rhd3l5saeezcad398edwhtgnan6jnxc4l3tpuypt2pnqax8lcs6adag"
-public_key = "8bd3ef0eed8fe90ee722c75b129f2d75d689f67a94cd8afe2b0f0815a833074c"
+address = "kvncu46dd696ss6l7eetct3a8r3dalqeh8e247zpzg97udk8e2xsts73ee7zadag"
+public_key = "e574d6e8ba8435ff672bc2e3d38e2defc19b9f2aaf841120bee36c7ca8d05c3d"
