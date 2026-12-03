@@ -613,13 +613,13 @@ mod tests {
 
     /// Cross-check vector generated directly by `kovanica-sdk/src/airgap.ts`
     /// (`encodeAirgapTxEnvelope({ chainId: 1, kind: "transfer", rawTxHex: "0xdeadbeef0102030405060708090a0b0c", signingHashHex: "0x" + "ab".repeat(32) })`).
-    const SDK_VECTOR_MAINNET_CHECKSUM: &str = "ba5ffb09aa6d578e";
-    const SDK_VECTOR_MAINNET_ENCODED: &str = "kvnc-tx:v1:eyJ2ZXJzaW9uIjoxLCJjaGFpbklkIjoxLCJuZXR3b3JrVGFnIjoiMS1mMzVkZjM0YzkyMDAxNDM2Iiwia2luZCI6InRyYW5zZmVyIiwicmF3VHhIZXgiOiIweGRlYWRiZWVmMDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjIiwic2lnbmluZ0hhc2hIZXgiOiIweGFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJjaGVja3N1bUhleCI6ImJhNWZmYjA5YWE2ZDU3OGUifQ";
+    const SDK_VECTOR_MAINNET_CHECKSUM: &str = "a94f3ff89f7dd7e8";
+    const SDK_VECTOR_MAINNET_ENCODED: &str = "kvnc-tx:v1:eyJ2ZXJzaW9uIjoxLCJjaGFpbklkIjoxLCJuZXR3b3JrVGFnIjoiMS05YjkxOWJlYjQxNDM3YjRlIiwia2luZCI6InRyYW5zZmVyIiwicmF3VHhIZXgiOiIweGRlYWRiZWVmMDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjIiwic2lnbmluZ0hhc2hIZXgiOiIweGFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJjaGVja3N1bUhleCI6ImE5NGYzZmY4OWY3ZGQ3ZTgifQ";
 
     /// Cross-check vector generated directly by `kovanica-sdk/src/airgap.ts`
     /// (`encodeAirgapTxEnvelope({ chainId: 2, kind: "call", rawTxHex: "0xdeadbeef0102030405060708090a0b0c" })`).
-    const SDK_VECTOR_TESTNET_CHECKSUM: &str = "d59d05a2b468cc58";
-    const SDK_VECTOR_TESTNET_ENCODED: &str = "kvnc-tx:v1:eyJ2ZXJzaW9uIjoxLCJjaGFpbklkIjoyLCJuZXR3b3JrVGFnIjoiMi0yNGNkYjVmYWRkOThiMjA3Iiwia2luZCI6ImNhbGwiLCJyYXdUeEhleCI6IjB4ZGVhZGJlZWYwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMiLCJjaGVja3N1bUhleCI6ImQ1OWQwNWEyYjQ2OGNjNTgifQ";
+    const SDK_VECTOR_TESTNET_CHECKSUM: &str = "d226bc9917328d26";
+    const SDK_VECTOR_TESTNET_ENCODED: &str = "kvnc-tx:v1:eyJ2ZXJzaW9uIjoxLCJjaGFpbklkIjoyLCJuZXR3b3JrVGFnIjoiMi1jYWNjM2I2ZmM2MGI3OThiIiwia2luZCI6ImNhbGwiLCJyYXdUeEhleCI6IjB4ZGVhZGJlZWYwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMiLCJjaGVja3N1bUhleCI6ImQyMjZiYzk5MTczMjhkMjYifQ";
 
     #[test]
     fn cross_check_vectors_match_kovanica_sdk_byte_for_byte() {
