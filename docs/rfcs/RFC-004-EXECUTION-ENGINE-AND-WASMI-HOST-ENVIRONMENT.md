@@ -44,18 +44,12 @@ pub struct Transaction {
 | Vrsta transakcije | Opis i semantika | Naknada (Fee) |
 |---|---|---|
 | `Transfer { to, amount }` | Izravni prijenos nativnih KVNC u baznim jedinicama (atomima). | Obavezna |
-| `Stake { amount }` | Povećanje vlastitog uloga validatora. | Besplatno (0 fee po dizajnu) |
-| `Unstake { amount }` | Pokretanje unbonding procesa ($100\,000$ blokova lidera). | Obavezna |
-| `Delegate { validator, amount }` | Delegiranje uloga registriranom validatoru. | Besplatno (0 fee po dizajnu) |
-| `ClaimRewards { validator }` | Isplata dospjelih nagrada od delegiranja. | Obavezna |
 | `Deploy { code }` | Postavljanje novog WASM ugovora na lanac. | Obavezna + Gas |
 | `Call { contract, value, method, args, gas_limit }` | Poziv metode ugovora s priloženom vrijednosti `value`. | Obavezna + Gas |
 | `RegisterLightNode { vrf_public_key, stake }` | Registracija VRF ključa za lutriju laganih čvorova. | Obavezna |
 | `ExitLightNode` | Izlazak iz seta laganih čvorova i povrat pologa. | Obavezna |
 | `SubmitLightWitness { epoch, vrf_hash, vrf_proof }` | Predaja ECVRF dokaza za nagradu laganog čvora. | Obavezna |
-| `SetCommission { validator, commission_bps }` | Podešavanje provizije validatora (cooldown $7\,200$ blokova). | Obavezna |
 | `ClaimTreasury { amount }` | Povlačenje otključanih sredstava u riznicu. | Obavezna |
-| `Evidence { evidence }` | Predaja dokaza o dvostrukom potpisivanju za rezanje uloga. | Obavezna |
 
 ### 2.2 Priložena vrijednost (`Call.value`)
 Sukladno formatu potpisa v1 (`SIGNATURE_FORMAT.md`), polje `value` u `Call` transakciji omogućuje atomski prijenos KVNC s pošiljatelja na ugovor prije ulaska u metodu ugovora. Ako ugovor odbije transakciju, vraća se i priložena vrijednost.

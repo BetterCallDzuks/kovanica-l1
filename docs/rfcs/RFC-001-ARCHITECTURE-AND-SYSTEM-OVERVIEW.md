@@ -1,6 +1,6 @@
 # RFC-001 — Kovanica Architecture & System Overview
 
-> **SUPERSEDED for Hybrid PoW + GHOSTDAG (2026-11-05):** this document describes the retired Mysticeti + Proof-of-Stake committee path. Chains 1 and 2 reach consensus with PoW + GHOSTDAG (K=5, 4000 ms, KovanicaHash) and use no validator committee, stake, VRF leader election or slashing. Current rules: [ADR 0003](../adr/0003-hybrid-pow-ghostdag.md) and [MINING.md](../MINING.md). The historical body is kept unchanged.
+> **Hybrid PoW + GHOSTDAG Architecture:** Kovanica runs permissionless Hybrid PoW + GHOSTDAG (`K = 5`, `4000 ms`, `KovanicaHash`) with zero stake in consensus and no validator committee. See [ADR 0003](../adr/0003-hybrid-pow-ghostdag.md) and [MINING.md](../MINING.md).
 
 - **Status:** Canonical for repository layout; consensus sections are legacy (chains 1 and 2 run Hybrid PoW + GHOSTDAG, ADR 0003)
 - **Crate Scope:** Entire Workspace (27 crates)
@@ -15,7 +15,7 @@
 
 ## 1. Sažetak (Executive Summary)
 
-Kovanica je neovisan Layer-1 blockchain napisan od nule u programskom jeziku Rust (izdanje 2021/2024). Sustav kombinira visoko-propusni, necificirani asinkroni DAG konsenzus (Mysticeti-style s parametrom vala $W=3$), determinističko Wasmi WebAssembly okruženje za pametne ugovore, ugrađeni model ulaganja (Proof-of-Stake s 15–21 aktivnim validatorom) i hijerarhijsku trajnu pohranu baziranu na ugrađenom `redb` pogonu.
+Kovanica je neovisan Layer-1 blockchain napisan od nule u programskom jeziku Rust. Sustav kombinira visoko-propusni **Hybrid PoW + GHOSTDAG** konsenzus (`KovanicaHash`, `K = 5`, ciljani interval bloka `4 s`, bez uloga i bez validatora), determinističko Wasmi WebAssembly okruženje za pametne ugovore i hijerarhijsku trajnu pohranu baziranu na ugrađenom `redb` pogonu.
 
 Arhitektura je modularno raspodijeljena na 27 radnih prostora (workspace crates) koji strogo poštuju separaciju odgovornosti, determinizam u svakoj fazi obrade, niske memorijske zahtjeve (targetirano za VPS strojeve od 2–4 GB RAM-a) i eliminaciju nedeterminističkih efekata (vrijeme, plutajući zarez, nasumičnost) iz konsenzusnog i izvršnog toka.
 
@@ -90,12 +90,12 @@ graph TD
 | `kovanica-common` | Core | Zajednički contract ABI, `Host` trait, `ContractError`, fiksni tipovi valute i heširanja. |
 | `kovanica-storage` | Storage | Trajna `redb` pohrana: `BlockStore`, `StateStore`, `ConsensusStore`, `AddressTxIndex`. |
 | `kovanica-dag` | Consensus | Kauzalni usmjereni aciklički graf blokova (`BlockManager`, `DagStore`, `mergeset`). |
-| `kovanica-consensus` | Consensus | Mysticeti committer (`BaseCommitter`, `UniversalCommitter`), direct/indirect odluke, `MysticGhost` linearizator, skip certifikati. |
+| `kovanica-consensus` | Consensus | Hybrid PoW + GHOSTDAG (`K = 5`), LWMA DAA prilagodba težine i topološko uređivanje sub-DAG-a. |
 | `kovanica-mempool` | Network | Prioritizirani mempool po fee-rateu, RBF zamjene transakcija, validacija stanja računa i nonce sekvenci. |
 | `kovanica-network` | Network | libp2p stog (TCP, Noise, Yamux, Gossipsub v1.2, Kademlia DHT), `block-sync/1.1.0`, state sync. |
 | `kovanica-runtime` | Execution | Wasmi deterministički interpretator, mjerenje goriva (fuel/gas metering), učitavanje modula. |
 | `kovanica-execution` | Execution | Primjena transakcija na stanja, upravljanje `ContractHost` sustavom skrbništva (custody ledger), naplata nagrada. |
-| `kovanica-staking` | Ledger | Stanje ulaganja (`StakingState`), raspodjela nagrada, linearno otključavanje riznice, rotacija validatora. |
+| `kovanica-staking` | Ledger | Raspored emisije (`NoStake82M`), linearno otključavanje riznice i 20% udio nagrada za light-čvorove. |
 | `kovanica-node` | Runtime | Središnji orkestrator i demon (`main.rs`, `config.rs`), povezivanje P2P-a, DAG motora, izvršavanja i RPC-a. |
 | `kovanica-rpc` | Client | JSON-RPC 2.0 i WebSocket API poslužitelj, OpenAPI specifikacije, mjere zaštite (rate-limiting, CORS). |
 | `kovanica-keystore` | Client | Sigurna pohrana ključeva (Argon2id + XChaCha20-Poly1305 v2 format), Unix/Windows provjere dopuštenja datoteka. |

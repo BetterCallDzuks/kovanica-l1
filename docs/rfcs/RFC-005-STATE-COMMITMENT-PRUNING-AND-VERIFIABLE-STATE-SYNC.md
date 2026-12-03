@@ -41,7 +41,7 @@ graph TD
         AUX_DIGEST -->|split into 2x u64| AUX_LEAF
     end
 
-    ROOT --> SEAL["CommitSeal (Signed by 2f+1 Validator Quorum)"]
+    ROOT --> SEAL["PoW Header & State Root Commitment"]
 ```
 
 ### 2.1 Struktura stabla računa (`AccountSmt`)
@@ -64,7 +64,7 @@ Budući da osnovno stablo računa bilježi samo saldo i nonce, ostali dijelovi s
      - `balance = u64::from_le_bytes(digest[0..8])`
      - `nonce = u64::from_le_bytes(digest[8..16])`
   5. Ova dva broja upisuju se u `AccountSmt` na adresu `[0xff; 32]`.
-- **Sigurnosno jamstvo:** Bilo kakva manipulacija ugovorima ili stanjem ulaganja mijenja digest na adresi `[0xff; 32]`, što automatski čini korijen stanja nevažećim u odnosu na kvorumski potpisane pečate validatora.
+- **Sigurnosno jamstvo:** Bilo kakva manipulacija stanjem ugovora ili računa mijenja digest na adresi `[0xff; 32]`, što automatski čini korijen stanja u zaglavlju bloka nevažećim.
 
 ---
 
@@ -114,7 +114,7 @@ sequenceDiagram
 
     Joiner->>Peer: Zatraži najnoviji snimak stanja (StateSyncRequest)
     Peer->>Joiner: Vrati SnapshotData + CommitSeal certifikate
-    Joiner->>Joiner: Provjeri CommitSeal (potpisi >= 2f + 1 validatora)
+    Joiner->>Joiner: Provjeri PoW zaglavlja i kriptografski korijen stanja (Snapshot v2 / aux_state_leaf)
     Joiner->>Storage: import_verified_snapshot(data, expected_root)
     Note over Storage: Rekonstruiraj AccountSmt & Aux-state
     Note over Storage: Usporedi izračunati root s expected_root

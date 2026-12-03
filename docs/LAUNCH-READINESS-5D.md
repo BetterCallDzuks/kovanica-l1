@@ -18,7 +18,7 @@ single-VPS dependency and no undocumented manual steps.
 **Related docs:** `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`,
 `docs/TESTNET-RESET.md`, `docs/MAINNET-RUNBOOK.md`, `docs/KEY-CEREMONY.md`,
 `docs/MAINNET-FREEZE-CHECKLIST.md`, `docs/INFRA-SURFACES.md`,
-`docs/VALIDATOR-ONBOARDING.md`, `ops/systemd/README.md`, `ops/testnet/README.md`.
+`ops/systemd/README.md`, `ops/testnet/README.md`.
 
 ---
 
@@ -192,7 +192,7 @@ release notes; prove the node survives one dead seed.
   `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`,
   `docs/INFRA-SURFACES.md`, `docs/EXPLORER.md`, `docs/AUDIT-SCOPE.md`,
   `docs/AUDIT-CHECKLIST.md`, `docs/AUDITOR-INVITATION.md`,
-  `docs/VALIDATOR-ONBOARDING.md`, `docs/MAINNET-FREEZE-CHECKLIST.md`.
+  `docs/MAINNET-FREEZE-CHECKLIST.md`.
 - [x] Update `.github/workflows/release-node.yml` release notes to use
   `testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
 - [x] Add config validation in the node: **duplicates are rejected**; an empty
@@ -263,7 +263,7 @@ snapshot verified.
 **Tasks**
 
 - [x] Re-genesis verified on chain ID `2` from canonical `testnet/chain2/`; reproduces canonical tag `2-24cdb5fadd98b207` (no cross-repo tag break). Recorded in `docs/TESTNET-RESET.md` (PR #49).
-- [x] Generate the genesis bundle deterministically; published on `v0.3.0-node` (`04d8984`) with SHA256 `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
+- [x] Generate the genesis bundle deterministically; published on `v0.3.0-node` (`04d8984`) and carried through `v1.0.2-node` (`fc78fee`) with SHA256 `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
 - [ ] Generate P2P keys on each fleet host with `ops/testnet/gen-p2p-key.sh`; back up
   offline; never commit (staging Armbian seed key backed up to `0600` archive).
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-t-seed-1..3` (DE/FR/UK)
@@ -289,13 +289,13 @@ snapshot verified.
 - [x] Dry-run the key ceremony with `ops/genesis/ceremony.sh` and
   `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-f35df34c92001436` (bundle SHA256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`).
 - [x] Freeze and verify the deterministic genesis hash (`mainnet/SHA256SUMS` verified); mainnet release bundle cut verified locally.
-- [x] Produce release artifacts with checksums (`v0.3.0-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
+- [x] Produce release artifacts with checksums (`v1.0.2-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-m-seed-1..3` (DE/FR/US)
   and `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
 - [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual
   risk).
 - [ ] Walk `docs/MAINNET-FREEZE-CHECKLIST.md` and close open items.
-- [ ] Onboard 15–20 bootstrap operators using `docs/VALIDATOR-ONBOARDING.md`.
+- [ ] Verify independent community seed nodes & miners can bootstrap and mine cleanly via `testnet.kovanica.online:8000` / `mainnet.kovanica.online:8000`.
 - [ ] Rehearse `docs/MAINNET-RUNBOOK.md` incident paths (stalled height, partition,
   corrupt store, double miner).
 

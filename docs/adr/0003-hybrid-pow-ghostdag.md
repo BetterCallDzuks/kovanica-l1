@@ -1,9 +1,8 @@
 # ADR 0003: Hybrid PoW + GHOSTDAG Consensus
 
 - **Status:** Accepted (Toni 2026-11-05)
-- **Decision scope:** Product-of-record consensus architecture and migration path
+- **Decision scope:** Product-of-record consensus architecture (Hybrid PoW + GHOSTDAG)
 - **Validation owner:** Toni / Architecture Gate
-- **Supersedes / Amends:** Supersedes [ADR 0001: Paper-faithful Mysticeti-C with weighted stake thresholds](0001-mysticeti-c-weighted-consensus.md) for product consensus direction.
 
 ---
 
@@ -71,7 +70,5 @@ On 2026-11-05, project owner Toni locked a strategic change in product consensus
 
 ## 4. References & Related Documents
 
-- [ADR 0001: Paper-faithful Mysticeti-C with weighted stake thresholds](0001-mysticeti-c-weighted-consensus.md) (Superseded)
-- `STATE.md`: Living source of truth tracking consensus priority, tip SHA, and launch milestones.
-- `AGENTS.md`: Agent and contributor instructions reflecting hybrid PoW + GHOSTDAG product truth.
+- `docs/AGENT-RULES.md`: Agent and contributor instructions reflecting hybrid PoW + GHOSTDAG product truth.
 - Toni locks (2026-11-05): `TARGET_BLOCK_MS = 4000`, `GHOSTDAG_K = 5`, PoW name `KovanicaHash`, ticker `KVNC`, no stake for consensus.

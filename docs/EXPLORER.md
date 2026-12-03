@@ -14,7 +14,7 @@ Kovanica ships with two dedicated TypeScript web applications designed for clust
 
 1. **Kovanica Block Explorer (`packages/web`):**
    - Public-facing block explorer for the Kovanica network.
-   - Visualizes the GHOSTDAG structure, committed blocks, transactions, contract execution logs, and account balances. Chains 1 and 2 have no validator committee; `kovanica_getValidators`, `kovanica_getStake`, and `kovanica_getLeaderSchedule` return JSON-RPC `-32600` (`InvalidRequest`) on hybrid chains (#272).
+   - Visualizes the GHOSTDAG structure, committed blocks, transactions, contract execution logs, and account balances on Hybrid PoW + GHOSTDAG chains 1 and 2.
    - Hosted typically at `https://explorer.kovanica.online`.
 
 2. **Kovanica Node Console (`packages/console`):**
@@ -445,7 +445,7 @@ rpc_addr = "127.0.0.1"
 rpc_port = 8545
 max_peers = 100
 
-# Do NOT participate in validator consensus
+# Read-only / explorer full node
 run_validator = false
 
 # Internal rate limit (Nginx handles public rate limits)

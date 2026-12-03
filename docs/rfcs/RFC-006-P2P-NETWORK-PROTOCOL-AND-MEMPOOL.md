@@ -8,7 +8,6 @@
   - Block sync protocol: [`crates/kovanica-network/src/block_sync.rs`](../../crates/kovanica-network/src/block_sync.rs)
   - Peer scoring & validation: [`crates/kovanica-network/src/scoring.rs`](../../crates/kovanica-network/src/scoring.rs), [`crates/kovanica-network/src/validation.rs`](../../crates/kovanica-network/src/validation.rs)
   - Mempool engine: [`crates/kovanica-mempool/src/lib.rs`](../../crates/kovanica-mempool/src/lib.rs)
-  - Related RFC: [`docs/rfcs/RFC-009-VOTE-TRANSFER-OVER-BLOCK-SYNC.md`](./RFC-009-VOTE-TRANSFER-OVER-BLOCK-SYNC.md)
 
 ---
 

@@ -23,18 +23,18 @@ Updated 2026-11-28 to reflect merged `BetterCallDzuks/kovanica-l1` `main` (`7889
   - [ ] Verify GHOSTDAG K=5 (`GHOSTDAG_K = 5`) coloring, blue set selection, and topological DAG linear order (`crates/kovanica-params/src/lib.rs:39`, `crates/kovanica-consensus/src/ghostdag_scoped.rs:40`)
   - [ ] Verify edge anti-DoS ingress: PoW target & `GHOSTDAG_K` parent bound verification before gossip relay (`validate_pow_target`, `crates/kovanica-network/src/validation.rs:268`)
   - [ ] Verify automated fuzz smoke test suite & runner across block, tx, vote, and consensus boundaries (`fuzz/tests/smoke_tests.rs`, `scripts/run-fuzz-smoke.sh`, `#309`/`#310`)
-  - [ ] Verify that consensus is strictly leaderless PoW + GHOSTDAG (NO stake in consensus path; legacy Mysticeti gated on `!is_hybrid` in `crates/kovanica-node/src/main.rs`)
+  - [ ] Verify that consensus is strictly leaderless Hybrid PoW + GHOSTDAG (NO stake in consensus path)
 - [ ] **Execution & Hardening Gates (Wasmi deterministic WASM engine):**
   - [ ] Verify deterministic fuel metering per instruction and host call (`crates/kovanica-runtime/src/lib.rs`, `crates/kovanica-execution/src/lib.rs:912`)
   - [ ] Verify memory bounding (256 pages = 16 MiB limit, `DEFAULT_CONTRACT_MEMORY_PAGES = 256` in `crates/kovanica-params/src/lib.rs:127`, `crates/kovanica-execution/src/lib.rs:1430`) and trap cleanup on out-of-gas / stack exhaustion
-  - [ ] Verify hardening gates active from round 0 (`GAS/CONTRACT/SLASHING/SIZE_LIMITS_ACTIVE_FROM_ROUND = GENESIS_ROUND = 0` in `crates/kovanica-params/src/lib.rs:148-152`, `crates/kovanica-dag/src/block_manager.rs:233`, `#288`), Mainnet round-0 full-state commitment (`state_commitment_active_from_round_for_chain(1) == 0`, Testnet `500_000`), pre-read host gas charging (`crates/kovanica-runtime/src/lib.rs:700-745`), and bounded WASM module cache (`MAX_CACHED_MODULES = 128` in `crates/kovanica-execution/src/contracts.rs`, `6d07b55`)
+  - [ ] Verify hardening gates active from round 0 (`GAS/CONTRACT/SIZE_LIMITS_ACTIVE_FROM_ROUND = GENESIS_ROUND = 0` in `crates/kovanica-params/src/lib.rs:148-152`, `crates/kovanica-dag/src/block_manager.rs:233`), Mainnet round-0 full-state commitment (`state_commitment_active_from_round_for_chain(1) == 0`, Testnet `500_000`), pre-read host gas charging (`crates/kovanica-runtime/src/lib.rs:700-745`), and bounded WASM module cache (`MAX_CACHED_MODULES = 128` in `crates/kovanica-execution/src/contracts.rs`)
   - [ ] Verify native & WASM contract host dispatch (HTLC, Vault, Multisig, Token in `crates/kovanica-execution/src/contracts.rs`)
 - [ ] **Tokenomics & Emissions:**
   - [ ] Verify hard cap: 90 200 000 KVNC total supply (`crates/kovanica-params/src/lib.rs`)
   - [ ] Verify block reward: 2.5 KVNC minted to committed block author (`block_reward(height)`) and PRO-53 fee split (3/4 burned, 1/4 miner on chains 1 & 2; 100% burned on chain 3 in `crates/kovanica-execution/src/lib.rs:478-551`)
   - [ ] Verify subsidy decay curve: ×3/4 every 8 200 000 rewarded blocks; total subsidy budget 82 000 000 KVNC (`NoStake82M` in `crates/kovanica-types/src/emission.rs:18-56`)
   - [ ] Verify treasury vesting: 8 000 000 KVNC over 8 years (1M/year linear)
-  - [ ] Verify genesis validator allocation is 0 KVNC on chains 1 and 2 (`NoStake82M`, enforced by `ensure_emission_policy_matches_chain` in `crates/kovanica-node/src/main.rs:6003`); genesis bootstrap seeds 1..=20 hold no stake
+  - [ ] Verify `NoStake82M` emission policy on chains 1 and 2 (enforced fail-closed by `ensure_emission_policy_matches_chain` in `crates/kovanica-node/src/main.rs`): 82M KVNC mining budget, 8M KVNC treasury, 0.2M KVNC founder premine, 0 stake allocation
 - [ ] **Cryptography & Address Format:**
   - [ ] Verify Ed25519 signatures (strict dalek v2.1 `verify_strict`: canonical S check, small-order rejection in `crates/kovanica-types/src/crypto.rs:171-181`)
   - [ ] Verify PRO-21 addresses: `kvnc` + 57 base32 chars + `dag` (64 chars; 32B Ed25519 ‖ 29-bit BLAKE3 checksum in `crates/kovanica-types/src/address.rs`)
