@@ -4,7 +4,7 @@
 //! (`kovanica_chainId`, `kovanica_blockNumber`, `kovanica_estimateFee`),
 //! correlates responses by `id`, measures round-trip latency, inspects
 //! `X-Kovanica-*` response headers, and verifies canonical network tags for
-//! mainnet (`1-f35df34c92001436`) and testnet (`2-24cdb5fadd98b207`).
+//! mainnet (`1-9b919beb41437b4e`) and testnet (`2-cacc3b6fc60b798b`).
 
 use std::time::{Duration, Instant};
 
@@ -640,7 +640,7 @@ mod tests {
         let base_url = spawn_mock_rpc_server(
             "200 OK",
             vec![
-                ("X-Kovanica-Network-Tag", "2-24cdb5fadd98b207"),
+                ("X-Kovanica-Network-Tag", "2-cacc3b6fc60b798b"),
                 ("X-Kovanica-Rpc-Version", "1.0.0"),
                 ("X-Kovanica-Chain-Id", "2"),
             ],
@@ -665,13 +665,13 @@ mod tests {
         assert_eq!(report.estimated_fee_atoms_per_byte, Some(5));
         assert_eq!(
             report.headers.network_tag.as_deref(),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
         assert_eq!(report.headers.rpc_version.as_deref(), Some("1.0.0"));
         assert_eq!(report.headers.chain_id.as_deref(), Some("2"));
         assert_eq!(
             report.expected_network_tag.as_deref(),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
         assert!(report.canonical_tag_verified);
         assert!(report.warnings.is_empty());
@@ -727,7 +727,7 @@ mod tests {
         let base_url = spawn_mock_rpc_server(
             "200 OK",
             vec![
-                ("X-Kovanica-Network-Tag", "2-24cdb5fadd98b207"),
+                ("X-Kovanica-Network-Tag", "2-cacc3b6fc60b798b"),
                 ("X-Kovanica-Chain-Id", "2"),
             ],
             body,
@@ -763,7 +763,7 @@ mod tests {
         let base_url = spawn_mock_rpc_server(
             "200 OK",
             vec![
-                ("X-Kovanica-Network-Tag", "2-24cdb5fadd98b207"),
+                ("X-Kovanica-Network-Tag", "2-cacc3b6fc60b798b"),
                 ("X-Kovanica-Chain-Id", "2"),
             ],
             body,

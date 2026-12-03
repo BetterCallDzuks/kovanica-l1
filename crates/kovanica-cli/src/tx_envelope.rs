@@ -20,10 +20,10 @@ pub const AIRGAP_ENVELOPE_VERSION: u8 = 1;
 pub const AIRGAP_ENVELOPE_PREFIX: &str = "kvnc-tx:v1:";
 
 /// Canonical network tag for Kovanica Mainnet (Chain 1).
-pub const MAINNET_NETWORK_TAG: &str = "1-f35df34c92001436";
+pub const MAINNET_NETWORK_TAG: &str = "1-9b919beb41437b4e";
 
 /// Canonical network tag for Kovanica Testnet (Chain 2).
-pub const TESTNET_NETWORK_TAG: &str = "2-24cdb5fadd98b207";
+pub const TESTNET_NETWORK_TAG: &str = "2-cacc3b6fc60b798b";
 
 const CHECKSUM_DOMAIN_PREFIX: &str = "KVNC/airgap-tx/v1\n";
 

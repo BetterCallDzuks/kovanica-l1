@@ -2563,7 +2563,7 @@ mod wallet_cli_security_tests {
             "--kind",
             "transfer",
             "--network-tag",
-            "2-24cdb5fadd98b207",
+            "2-cacc3b6fc60b798b",
             "--signing-hash",
             &sample_hash,
             "--json",
@@ -2580,7 +2580,7 @@ mod wallet_cli_security_tests {
             } => {
                 assert_eq!(args.raw_tx_hex, sample_raw);
                 assert_eq!(args.kind, AirgapTxKind::Transfer);
-                assert_eq!(args.network_tag.as_deref(), Some("2-24cdb5fadd98b207"));
+                assert_eq!(args.network_tag.as_deref(), Some("2-cacc3b6fc60b798b"));
                 assert_eq!(args.signing_hash.as_deref(), Some(sample_hash.as_str()));
             }
             _ => panic!("expected tx envelope encode"),

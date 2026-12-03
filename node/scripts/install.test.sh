@@ -97,7 +97,7 @@ expect() { # <description> <pattern>
 }
 
 # --- a healthy chain-2 install -------------------------------------------------
-build_release chain2 kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-24cdb5fadd98b207
+build_release chain2 kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-cacc3b6fc60b798b
 run chain2 ok
 expect "installs and verifies the tag" "matches the published kovanica-testnet tag"
 
@@ -135,7 +135,7 @@ fi
 run chain2 skip --skip-tag-check
 expect "--skip-tag-check is an explicit opt-out" "tag check skipped"
 
-build_release untreasured kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-24cdb5fadd98b207
+build_release untreasured kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-cacc3b6fc60b798b
 reseal_bundle untreasured kovanica-testnet-genesis.tar.gz 'chain_id = 2'
 run untreasured no-treasury
 expect "a chain-2 bundle without a treasury is refused" "records no treasury_address"
@@ -147,7 +147,7 @@ fi
 
 build_release untagged kovanica-testnet-genesis.tar.gz "" 2-0123456789abcdef
 run untagged no-tag
-expect "default kovanica-testnet pin rejects a different binary tag" "does not match the published kovanica-testnet tag (2-24cdb5fadd98b207)"
+expect "default kovanica-testnet pin rejects a different binary tag" "does not match the published kovanica-testnet tag (2-cacc3b6fc60b798b)"
 if [ "$status" -ne 0 ] && [ ! -f "$TMP/run-no-tag/home/kovanica.toml" ]; then
     pass "a failed tag check leaves no config behind"
 else
@@ -167,13 +167,13 @@ expect "a malformed tag is rejected" "is not of the form"
 run chain2 non-numeric --chain-id two
 expect "a non-numeric chain id is rejected" "must be a number"
 
-build_release tagged-wrong-tag kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-ffffffffffffffff
+build_release tagged-wrong-tag kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-ffffffffffffffff
 run tagged-wrong-tag mismatch
-expect "a binary on the wrong set is refused" "does not match the published kovanica-testnet tag (2-24cdb5fadd98b207)"
+expect "a binary on the wrong set is refused" "does not match the published kovanica-testnet tag (2-cacc3b6fc60b798b)"
 
-build_release bundle-disagrees kovanica-testnet-genesis.tar.gz 2-0123456789abcdef 2-24cdb5fadd98b207
+build_release bundle-disagrees kovanica-testnet-genesis.tar.gz 2-0123456789abcdef 2-cacc3b6fc60b798b
 run bundle-disagrees bundle-tag
-expect "a bundle tag other than the kovanica-testnet pin is refused" "does not match the required kovanica-testnet tag (2-24cdb5fadd98b207)"
+expect "a bundle tag other than the kovanica-testnet pin is refused" "does not match the required kovanica-testnet tag (2-cacc3b6fc60b798b)"
 
 # --- mainnet rules -------------------------------------------------------------
 build_release mainnet kovanica-mainnet-genesis.tar.gz 1-0123456789abcdef 1-0123456789abcdef funded_accounts.toml
@@ -181,7 +181,7 @@ run mainnet funded --chain-id 1
 expect "mainnet refuses a bundle with funded_accounts.toml" "chain 1 (mainnet) forbids"
 
 # --- an existing config is never rewritten ------------------------------------
-build_release chain2c kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-24cdb5fadd98b207
+build_release chain2c kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-cacc3b6fc60b798b
 mkdir -p "$TMP/run-treasury-mismatch/home"
 printf 'chain_id = 2\ntreasury_address = "%s"\n' "$OTHER_TREASURY" >"$TMP/run-treasury-mismatch/home/kovanica.toml"
 run chain2c treasury-mismatch
@@ -194,14 +194,14 @@ else
     sed 's/^/    | /' "$TMP/run-treasury-mismatch/home/kovanica.toml"
 fi
 
-build_release chain2d kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-24cdb5fadd98b207
+build_release chain2d kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-cacc3b6fc60b798b
 mkdir -p "$TMP/run-treasury-match/home"
 printf 'chain_id = 2\ntreasury_address = "%s"\n' "$TREASURY" >"$TMP/run-treasury-match/home/kovanica.toml"
 run chain2d treasury-match
 expect "an existing config with the bundle treasury is kept" "existing config treasury matches the bundle"
 
 # --- an existing data dir is never overwritten --------------------------------
-build_release chain2b kovanica-testnet-genesis.tar.gz 2-24cdb5fadd98b207 2-24cdb5fadd98b207
+build_release chain2b kovanica-testnet-genesis.tar.gz 2-cacc3b6fc60b798b 2-cacc3b6fc60b798b
 mkdir -p "$TMP/run-busy/data"
 : >"$TMP/run-busy/data/consensus.redb"
 run chain2b busy

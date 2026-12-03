@@ -508,7 +508,7 @@ mod tests {
         });
 
         let headers = RpcProbeHeaders {
-            network_tag: Some("2-24cdb5fadd98b207".to_string()),
+            network_tag: Some("2-cacc3b6fc60b798b".to_string()),
             rpc_version: Some("0.1.0".to_string()),
             chain_id: Some("2".to_string()),
         };
@@ -542,7 +542,7 @@ mod tests {
         assert!(rendered.contains("12345"));
         assert!(rendered.contains("14"));
         assert!(rendered.contains("0.1.0"));
-        assert!(rendered.contains("2-24cdb5fadd98b207"));
+        assert!(rendered.contains("2-cacc3b6fc60b798b"));
         assert!(rendered.contains("custom_flag, region"));
     }
 

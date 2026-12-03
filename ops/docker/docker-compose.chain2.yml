@@ -26,7 +26,7 @@ x-node: &node
     KOVANICA_EMISSION_POLICY: "no-stake-82m"
     # Official ceremony treasury (testnet/chain2/genesis_validators.toml). The
     # network tag binds it, so all four nodes must use this exact value.
-    KOVANICA_TREASURY_ADDRESS: "kvncqctcedn03kfascq6rcfrrqsdfu23nn83pr00hmvukvku82u2cgz0r5jkddag"
+    KOVANICA_TREASURY_ADDRESS: "kvncvpga2cvwpq845qxgnr3aa8gagxlsr5x04ydwgas7ed7da5pcxuut5mecadag"
     KOVANICA_RPC_ADDR: "0.0.0.0"
     KOVANICA_LISTEN_ADDR: "0.0.0.0:8000"
     KOVANICA_DATA_DIR: "/var/lib/kovanica"

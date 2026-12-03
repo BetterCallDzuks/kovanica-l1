@@ -14048,7 +14048,7 @@ mod b1_epoch_restart_repro {
             .expect("must load testnet/chain2 config");
         let tag = network_tag_from_config(&config).expect("must compute testnet network tag");
         assert_eq!(
-            tag, "2-24cdb5fadd98b207",
+            tag, "2-cacc3b6fc60b798b",
             "kovanica-testnet network tag must be byte-identical to the tag computed from the committed testnet/chain2 genesis under the KVNC-* domain"
         );
     }
@@ -14071,7 +14071,7 @@ mod b1_epoch_restart_repro {
             .expect("must load mainnet/ genesis config");
         let tag = network_tag_from_config(&config).expect("must compute mainnet network tag");
         assert_eq!(
-            tag, "1-f35df34c92001436",
+            tag, "1-9b919beb41437b4e",
             "kovanica-mainnet network tag must be byte-identical to the canonical frozen tag"
         );
     }

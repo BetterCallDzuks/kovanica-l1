@@ -6,7 +6,7 @@
 //! 1. Snapshot path & manifest file presence
 //! 2. Manifest JSON schema, required fields, safe relative file paths, and hex format
 //! 3. Chain ID expectation & frozen canonical network tag compliance
-//!    (`1 -> 1-f35df34c92001436`, `2 -> 2-24cdb5fadd98b207`)
+//!    (`1 -> 1-9b919beb41437b4e`, `2 -> 2-cacc3b6fc60b798b`)
 //! 4. Streaming BLAKE3 hash (and optional byte-size) verification of every payload file
 //!
 //! Fails closed: any missing file, schema error, hash mismatch, or chain/tag
@@ -674,7 +674,7 @@ mod tests {
 
     #[test]
     fn valid_mainnet_and_testnet_snapshots_pass_blake3_verification() {
-        for (chain_id, tag) in [(1u64, "1-f35df34c92001436"), (2u64, "2-24cdb5fadd98b207")] {
+        for (chain_id, tag) in [(1u64, "1-9b919beb41437b4e"), (2u64, "2-cacc3b6fc60b798b")] {
             let dir = tempdir().unwrap();
             write_valid_snapshot_dir(dir.path(), chain_id, Some(tag));
 
@@ -702,7 +702,7 @@ mod tests {
     #[test]
     fn corrupted_payload_blake3_mismatch_fails_closed() {
         let dir = tempdir().unwrap();
-        write_valid_snapshot_dir(dir.path(), 2, Some("2-24cdb5fadd98b207"));
+        write_valid_snapshot_dir(dir.path(), 2, Some("2-cacc3b6fc60b798b"));
 
         // Flip a byte in state.snap without updating manifest.json.
         let snap_path = dir.path().join("state.snap");
@@ -731,7 +731,7 @@ mod tests {
     #[test]
     fn missing_referenced_file_fails_closed() {
         let dir = tempdir().unwrap();
-        write_valid_snapshot_dir(dir.path(), 2, Some("2-24cdb5fadd98b207"));
+        write_valid_snapshot_dir(dir.path(), 2, Some("2-cacc3b6fc60b798b"));
         fs::remove_file(dir.path().join("metadata.json")).unwrap();
 
         let report = verify_snapshot(dir.path(), Some(2));
@@ -749,7 +749,7 @@ mod tests {
     #[test]
     fn mismatched_expected_chain_id_fails_closed() {
         let dir = tempdir().unwrap();
-        write_valid_snapshot_dir(dir.path(), 2, Some("2-24cdb5fadd98b207"));
+        write_valid_snapshot_dir(dir.path(), 2, Some("2-cacc3b6fc60b798b"));
 
         let report = verify_snapshot(dir.path(), Some(1));
         assert!(!report.ok);
@@ -775,11 +775,11 @@ mod tests {
             .find(|c| c.name == "chain_id_and_network_tag")
             .unwrap();
         assert_eq!(check1.status, CheckStatus::Fail);
-        assert!(check1.summary.contains("1-f35df34c92001436"));
+        assert!(check1.summary.contains("1-9b919beb41437b4e"));
 
         // Chain 2 with wrong network tag
         let dir2 = tempdir().unwrap();
-        write_valid_snapshot_dir(dir2.path(), 2, Some("1-f35df34c92001436"));
+        write_valid_snapshot_dir(dir2.path(), 2, Some("1-9b919beb41437b4e"));
         let report2 = verify_snapshot(dir2.path(), Some(2));
         assert!(!report2.ok);
         let check2 = report2
@@ -788,7 +788,7 @@ mod tests {
             .find(|c| c.name == "chain_id_and_network_tag")
             .unwrap();
         assert_eq!(check2.status, CheckStatus::Fail);
-        assert!(check2.summary.contains("2-24cdb5fadd98b207"));
+        assert!(check2.summary.contains("2-cacc3b6fc60b798b"));
 
         // Chain 1 with missing network tag
         let dir3 = tempdir().unwrap();
@@ -831,7 +831,7 @@ mod tests {
         let dir_traversal = tempdir().unwrap();
         let manifest = json!({
             "chain_id": 2,
-            "network_tag": "2-24cdb5fadd98b207",
+            "network_tag": "2-cacc3b6fc60b798b",
             "files": [
                 {
                     "path": "../outside.snap",
@@ -865,7 +865,7 @@ mod tests {
     #[test]
     fn json_report_formatting_matches_expected_contract() {
         let dir = tempdir().unwrap();
-        write_valid_snapshot_dir(dir.path(), 2, Some("2-24cdb5fadd98b207"));
+        write_valid_snapshot_dir(dir.path(), 2, Some("2-cacc3b6fc60b798b"));
 
         let report = verify_snapshot(dir.path(), Some(2));
         let serialized = serde_json::to_value(&report).unwrap();
@@ -873,7 +873,7 @@ mod tests {
         assert_eq!(serialized["ok"], Value::Bool(true));
         assert!(serialized["path"].is_string());
         assert_eq!(serialized["chain_id"], json!(2));
-        assert_eq!(serialized["network_tag"], json!("2-24cdb5fadd98b207"));
+        assert_eq!(serialized["network_tag"], json!("2-cacc3b6fc60b798b"));
         assert_eq!(serialized["verified_files"], json!(2));
 
         let checks = serialized["checks"]

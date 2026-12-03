@@ -3,7 +3,7 @@
 **Replaces Gazda for day-to-day agent work.**
 Read this before any change. If a rule here conflicts with a prompt, stop and ask Toni.
 
-Last updated: 2026-11-30 (the `seed1` host was lost; the public testnet is down; no replacement host is decided or ordered; multi-seed bootstrap hardening in progress). Historical: chain ID 1337 retired and merged into devnet 3 per Toni; main protected on all five repos; #259 activated on the retired seed1 at `9758ffe0`; mainnet genesis ceremony #290 executed with network tag `1-f35df34c92001436`.
+Last updated: 2026-11-30 (the `seed1` host was lost; the public testnet is down; no replacement host is decided or ordered; multi-seed bootstrap hardening in progress). Historical: chain ID 1337 retired and merged into devnet 3 per Toni; main protected on all five repos; #259 activated on the retired seed1 at `9758ffe0`; mainnet genesis ceremony #290 executed with network tag `1-9b919beb41437b4e`.
 
 ## 1. Frozen values — do not change, do not remove
 
@@ -28,8 +28,8 @@ These are locked. Any PR that alters them without an explicit Toni decision is r
 | Fee split (devnet) | 100% burn | execution |
 | Address format | `kvnc` + 57 base32 + `dag` (64 chars) | types |
 | Chain IDs | 1 mainnet, 2 testnet, 3 devnet (1337 retired/merged into devnet per Toni 2026-11-17) | params |
-| Network tag (mainnet) | `1-f35df34c92001436` | genesis (updated post-KVNC domain rename) |
-| Network tag (testnet) | `2-24cdb5fadd98b207` | genesis (A-freeze) |
+| Network tag (mainnet) | `1-9b919beb41437b4e` | genesis (updated post-KVNC domain rename) |
+| Network tag (testnet) | `2-cacc3b6fc60b798b` | genesis (A-freeze) |
 | DAA easiest (testnet/devnet) | `0x1f7f_ffff` | params |
 | DAA hardest (testnet/devnet) | `0x1e00_ffff` | params |
 | DAA easiest (mainnet) | `0x1f00_ffff` | params |
@@ -55,7 +55,7 @@ Legacy Mysticeti constants (`WAVE_LENGTH`, `EPOCH_ROUNDS`, `MIN_VALIDATOR_STAKE`
 ## 3. What agents must NOT touch without explicit Toni OK
 
 - Genesis files (`testnet/chain2/*`, `mainnet/*`, tags)
-- Network tags `1-f35df34c92001436` (mainnet) and `2-24cdb5fadd98b207` (testnet)
+- Network tags `1-9b919beb41437b4e` (mainnet) and `2-cacc3b6fc60b798b` (testnet)
 - Any frozen value in section 1
 - `Cargo.toml` workspace version or dependency pins that affect consensus determinism
 - CI workflows that gate merges
@@ -79,7 +79,7 @@ A change to `calculate_next_target_bits`, reward math, header format, or commit 
 - The `seed1` VPS was **not project-owned** and is gone. The public testnet (chain ID 2) is **down**.
 - **No replacement host has been decided or ordered.** The Hostinger fleet in `docs/LAUNCH-READINESS-5D.md` §3.2 is a proposal only; do not treat its hostnames as real infrastructure.
 - Do not SSH to, deploy to, or monitor `seed1` / `seed2` / `seed3`; those names are retired.
-- Network tag stays `2-24cdb5fadd98b207` for the relaunch unless a re-genesis changes it.
+- Network tag stays `2-cacc3b6fc60b798b` for the relaunch unless a re-genesis changes it.
 - Tag `v0.3.0-node` stays on `e3fce499afe6637b2a594b60306aef6312ef4bbf`. Do not move it.
 - Consensus remains Hybrid PoW + GHOSTDAG. No stake. No validator set.
 - Historical deploy before the outage: `9758ffe0d0129dd58851d916d183753618fd71de`; tree `/opt/kovanica-testnet-e3fce499`; backup `/root/kovanica-backup/20261116-pre-e3fce499/`.

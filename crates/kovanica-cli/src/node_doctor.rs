@@ -4,7 +4,7 @@
 //! optional Stratum observability endpoint) without mutating node state or
 //! touching private keys:
 //! 1. RPC reachability & latency (`kovanica_chainId`)
-//! 2. Chain ID & frozen network tag check (`1-f35df34c92001436` mainnet, `2-24cdb5fadd98b207` testnet)
+//! 2. Chain ID & frozen network tag check (`1-9b919beb41437b4e` mainnet, `2-cacc3b6fc60b798b` testnet)
 //! 3. JSON-RPC 2.0 batch probe (`[kovanica_chainId, kovanica_blockNumber]`)
 //! 4. Sync & peer health (`kovanica_syncStatus` with `/health` peer fallback)
 //! 5. Optional Stratum `/health` + `/workers` probe (`--stratum-health-url`)
@@ -26,10 +26,10 @@ pub const TESTNET_CHAIN_ID: u64 = 2;
 pub const DEVNET_CHAIN_ID: u64 = 3;
 
 /// Frozen canonical network tag for mainnet (chain ID 1).
-pub const MAINNET_NETWORK_TAG: &str = "1-f35df34c92001436";
+pub const MAINNET_NETWORK_TAG: &str = "1-9b919beb41437b4e";
 
 /// Frozen canonical network tag for testnet (chain ID 2).
-pub const TESTNET_NETWORK_TAG: &str = "2-24cdb5fadd98b207";
+pub const TESTNET_NETWORK_TAG: &str = "2-cacc3b6fc60b798b";
 
 /// Latency threshold above which RPC reachability emits a warning.
 pub const SLOW_RPC_LATENCY_MS: u64 = 2_000;
@@ -789,8 +789,8 @@ mod tests {
 
     #[test]
     fn canonical_network_tags_match_frozen_values() {
-        assert_eq!(canonical_network_tag(1), Some("1-f35df34c92001436"));
-        assert_eq!(canonical_network_tag(2), Some("2-24cdb5fadd98b207"));
+        assert_eq!(canonical_network_tag(1), Some("1-9b919beb41437b4e"));
+        assert_eq!(canonical_network_tag(2), Some("2-cacc3b6fc60b798b"));
         assert_eq!(canonical_network_tag(3), None);
     }
 
@@ -798,18 +798,18 @@ mod tests {
     fn network_tag_evaluation_covers_mainnet_testnet_mismatch_and_missing() {
         // Mainnet canonical pass
         let mainnet_ok =
-            evaluate_chain_and_network_tag(Some(1), Some(1), Some("1-f35df34c92001436"));
+            evaluate_chain_and_network_tag(Some(1), Some(1), Some("1-9b919beb41437b4e"));
         assert_eq!(mainnet_ok.status, CheckStatus::Pass);
 
         // Testnet canonical pass
         let testnet_ok =
-            evaluate_chain_and_network_tag(Some(2), Some(2), Some("2-24cdb5fadd98b207"));
+            evaluate_chain_and_network_tag(Some(2), Some(2), Some("2-cacc3b6fc60b798b"));
         assert_eq!(testnet_ok.status, CheckStatus::Pass);
 
         // Wrong tag on mainnet -> fail
         let bad_tag = evaluate_chain_and_network_tag(Some(1), Some(1), Some("1-deadbeefdeadbeef"));
         assert_eq!(bad_tag.status, CheckStatus::Fail);
-        assert!(bad_tag.summary.contains("1-f35df34c92001436"));
+        assert!(bad_tag.summary.contains("1-9b919beb41437b4e"));
 
         // Missing tag on testnet -> warn
         let missing_tag = evaluate_chain_and_network_tag(Some(2), Some(2), None);
@@ -817,7 +817,7 @@ mod tests {
 
         // Expected chain_id mismatch -> fail
         let wrong_chain =
-            evaluate_chain_and_network_tag(Some(2), Some(1), Some("2-24cdb5fadd98b207"));
+            evaluate_chain_and_network_tag(Some(2), Some(1), Some("2-cacc3b6fc60b798b"));
         assert_eq!(wrong_chain.status, CheckStatus::Fail);
         assert!(wrong_chain.summary.contains("expected 1"));
 
@@ -1014,7 +1014,7 @@ mod tests {
                                 "catchingUp": false,
                                 "peerCount": 3,
                                 "peers": [],
-                                "networkTag": "2-24cdb5fadd98b207"
+                                "networkTag": "2-cacc3b6fc60b798b"
                             }
                         })
                         .to_string(),

@@ -9,7 +9,7 @@
 #   curl -fsSL https://kovanica.online/download/install.sh | sh
 #
 # The default network is kovanica-testnet (chain ID 2). Its network tag is
-# pinned to 2-24cdb5fadd98b207: after install, `kovanica-node network-tag`
+# pinned to 2-cacc3b6fc60b798b: after install, `kovanica-node network-tag`
 # must print that value or the installer exits. kovanica-mainnet (1),
 # kovanica-devnet (3) and local (1337) are selectable with --chain-id, but
 # only a network whose bundle is published for that release can pass the tag
@@ -17,7 +17,7 @@
 # every A record of the name becomes a bootstrap peer).
 #
 # Options (also accepted as arguments to a saved copy):
-#   --version <v>     node release version          (default 1.0.2)
+#   --version <v>     node release version          (default 1.0.3)
 #   --chain-id <id>   network to install for        (default 2, testnet)
 #   --bundle-asset <name>  genesis asset in the release
 #                          (default kovanica-{mainnet,testnet,devnet}-genesis.tar.gz)
@@ -47,7 +47,7 @@
 
 set -eu
 
-VERSION="${KOVANICA_VERSION:-1.0.2}"
+VERSION="${KOVANICA_VERSION:-1.0.3}"
 REPO="BetterCallDzuks/kovanica-l1"
 RELEASE_BASE="${KOVANICA_RELEASE_BASE:-https://github.com/${REPO}/releases/download/v${VERSION}-node}"
 
@@ -84,7 +84,7 @@ DRY_RUN=0
 # record becomes a bootstrap peer, so one dead seed does not stop the install.
 # KOVANICA_BOOTNODES still overrides this list.
 BOOTNODES="${KOVANICA_BOOTNODES:-testnet.kovanica.online:8000}"
-CANONICAL_TESTNET_TAG="2-24cdb5fadd98b207"
+CANONICAL_TESTNET_TAG="2-cacc3b6fc60b798b"
 
 die() {
     printf 'install: error: %s\n' "$*" >&2

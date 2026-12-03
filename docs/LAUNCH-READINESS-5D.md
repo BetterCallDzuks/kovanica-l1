@@ -262,7 +262,7 @@ snapshot verified.
 
 **Tasks**
 
-- [x] Re-genesis verified on chain ID `2` from canonical `testnet/chain2/`; reproduces canonical tag `2-24cdb5fadd98b207` (no cross-repo tag break). Recorded in `docs/TESTNET-RESET.md` (PR #49).
+- [x] Re-genesis verified on chain ID `2` from canonical `testnet/chain2/`; reproduces canonical tag `2-cacc3b6fc60b798b` (no cross-repo tag break). Recorded in `docs/TESTNET-RESET.md` (PR #49).
 - [x] Generate the genesis bundle deterministically; published on `v0.3.0-node` (`04d8984`) and carried through `v1.0.2-node` (`fc78fee`) with SHA256 `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
 - [ ] Generate P2P keys on each fleet host with `ops/testnet/gen-p2p-key.sh`; back up
   offline; never commit (staging Armbian seed key backed up to `0600` archive).
@@ -287,7 +287,7 @@ snapshot verified.
 **Tasks**
 
 - [x] Dry-run the key ceremony with `ops/genesis/ceremony.sh` and
-  `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-f35df34c92001436` (bundle SHA256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`).
+  `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-9b919beb41437b4e` (bundle SHA256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`).
 - [x] Freeze and verify the deterministic genesis hash (`mainnet/SHA256SUMS` verified); mainnet release bundle cut verified locally.
 - [x] Produce release artifacts with checksums (`v1.0.2-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-m-seed-1..3` (DE/FR/US)
@@ -387,7 +387,7 @@ snapshot verified.
 | # | Decision |
 |---|---|
 | 1 | Public names: `seed.kovanica.online` for the DNS seeder, `testnet.kovanica.online` and `mainnet.kovanica.online` for bootstrap (3+ A records each). |
-| 2 | Testnet: re-genesis from canonical `testnet/chain2/` on chain ID `2`; verified that re-genesis reproduces canonical tag `2-24cdb5fadd98b207` (no cross-repo tag break). |
+| 2 | Testnet: re-genesis from canonical `testnet/chain2/` on chain ID `2`; verified that re-genesis reproduces canonical tag `2-cacc3b6fc60b798b` (no cross-repo tag break). |
 | 3 | Cloudflare DNS and the registrar are controlled by Toni. |
 | 4 | Audit runs in parallel with launch preparation. Mainnet go/no-go still requires audit findings to be closed or explicitly accepted. |
 

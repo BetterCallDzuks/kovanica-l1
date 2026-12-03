@@ -5,7 +5,7 @@ A clean, from-scratch Rust Layer-1 blockchain implementing **Hybrid PoW + GHOSTD
 > [!IMPORTANT]
 > **Protocol Status & Frozen Canonical Identity:**
 > - **Status:** Mainnet Release Candidate / Freeze (`v1.0.0-mainnet`, launching `1.1.2027`). Not yet audited by an external security firm — do not use with real value.
-> - **Canonical Tags:** Mainnet (Chain `1`) `1-f35df34c92001436` · Testnet (Chain `2`, `v1.0.2-node`) `2-24cdb5fadd98b207` · Devnet (Chain `3`) local/dev only.
+> - **Canonical Tags:** Mainnet (Chain `1`) `1-9b919beb41437b4e` · Testnet (Chain `2`, `v1.0.3-node`) `2-cacc3b6fc60b798b` · Devnet (Chain `3`) local/dev only.
 > - **Binding Rules:** All frozen tokenomics parameters, consensus constants, and agent boundaries are binding per [`AGENTS.md`](AGENTS.md) and [`docs/AGENT-RULES.md`](docs/AGENT-RULES.md).
 
 ---
@@ -369,8 +369,8 @@ Default network configuration parameters (`crates/kovanica-node/src/config.rs`):
 *RPC writes require bearer authentication (#234); `KOVANICA_RPC_AUTH` must never be disabled.*
 
 ### Chain ID Registry
-- **`1`**: **kovanica-mainnet** (chain ID 1) (`MAINNET`) — strictly enforces PRO-21 canonical base32 addresses; consensus parameters frozen. Official network tag: `1-f35df34c92001436`. `funded_accounts.toml` strictly forbidden. Release tag `v1.0.0-mainnet`.
-- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-24cdb5fadd98b207`. Node release: `v0.3.0-node`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **As of 2026-11-30 the testnet is down: the old `seed1` host was lost and no replacement is ordered (see `docs/LAUNCH-READINESS-5D.md`).**
+- **`1`**: **kovanica-mainnet** (chain ID 1) (`MAINNET`) — strictly enforces PRO-21 canonical base32 addresses; consensus parameters frozen. Official network tag: `1-9b919beb41437b4e`. `funded_accounts.toml` strictly forbidden. Release tag `v1.0.0-mainnet`.
+- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-cacc3b6fc60b798b`. Node release: `v0.3.0-node`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **As of 2026-11-30 the testnet is down: the old `seed1` host was lost and no replacement is ordered (see `docs/LAUNCH-READINESS-5D.md`).**
 - **`3`**: **kovanica-devnet** (chain ID 3, also used for local single-node testing) (`DEVNET`) — devnet; lenient address parsing; allows parameter overrides.
 
 ### Operator CLI & Observability Surfaces
@@ -403,7 +403,7 @@ Detailed architectural specifications and operational runbooks:
 - **Internal Pre-Audit Report:** [`docs/INTERNAL_PRE_AUDIT_2026_11.md`](docs/INTERNAL_PRE_AUDIT_2026_11.md)
 - **JSON-RPC Reference:** [`docs/RPC.md`](docs/RPC.md)
 - **Mainnet Launch & Monitoring Runbook (operational runbook for Hybrid PoW + GHOSTDAG):** [`docs/MAINNET-RUNBOOK.md`](docs/MAINNET-RUNBOOK.md)
-- **Genesis Key Ceremony Protocol (normative procedure; mainnet ceremony executed in #290, tag `1-f35df34c92001436`):** [`docs/KEY-CEREMONY.md`](docs/KEY-CEREMONY.md)
+- **Genesis Key Ceremony Protocol (normative procedure; mainnet ceremony executed in #290, tag `1-9b919beb41437b4e`):** [`docs/KEY-CEREMONY.md`](docs/KEY-CEREMONY.md)
 - **Mainnet Launch Freeze Checklist:** [`docs/MAINNET-FREEZE-CHECKLIST.md`](docs/MAINNET-FREEZE-CHECKLIST.md)
 - **Explorer & Console Deployment Guide:** [`docs/EXPLORER.md`](docs/EXPLORER.md)
 
@@ -415,12 +415,12 @@ The Kovanica project uses four versioning schemes:
 
 | Scheme | What it versions | Example | Source of truth |
 |--------|-----------------|---------|-----------------|
-| **Rust workspace** | All `kovanica-*` crates in `kovanica-l1` | `1.0.2` | `kovanica-l1/Cargo.toml` (`version.workspace`) |
-| **Node release** | `kovanica-node` binary releases (per network tag) | `v1.0.2-node` | Git tag `vX.Y.Z-node` on `kovanica-l1`; `X.Y.Z` must match the workspace version |
+| **Rust workspace** | All `kovanica-*` crates in `kovanica-l1` | `1.0.3` | `kovanica-l1/Cargo.toml` (`version.workspace`) |
+| **Node release** | `kovanica-node` binary releases (per network tag) | `v1.0.3-node` | Git tag `vX.Y.Z-node` on `kovanica-l1`; `X.Y.Z` must match the workspace version |
 | **Mainnet RC** | Mainnet release candidate | `v1.0.0-mainnet` | Planned Git tag on `kovanica-l1` |
 | **TS SDK** | `kovanica-sdk` TypeScript package | `v1.0.0` | `kovanica-sdk/package.json` |
 
-The Rust workspace version (`1.0.2`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-24cdb5fadd98b207`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the current node release is tagged `v1.0.2-node` (earlier `v1.0.1-node`, `v1.0.0-node`, and `v0.3.0-node` releases remain valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
+The Rust workspace version (`1.0.3`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-cacc3b6fc60b798b`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the current node release is tagged `v1.0.3-node` (earlier `v1.0.1-node`, `v1.0.0-node`, and `v0.3.0-node` releases remain valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
 
 In `STATE.md`, the reference to `kovanica-sdk ... (v0.3.0)` refers to the **TypeScript SDK package** (`kovanica-sdk/package.json`), not the Rust workspace crate.
 

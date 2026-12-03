@@ -830,8 +830,8 @@ const ADDRESS_MAX_REQUESTS_ENV: &str = "KOVANICA_FAUCET_ADDRESS_MAX_REQUESTS";
 const NETWORK_TAG_ENV: &str = "KOVANICA_FAUCET_NETWORK_TAG";
 
 /// Canonical frozen network tags matching `kovanica-rpc` / `kovanica-cli`.
-const CANONICAL_MAINNET_NETWORK_TAG: &str = "1-f35df34c92001436";
-const CANONICAL_TESTNET_NETWORK_TAG: &str = "2-24cdb5fadd98b207";
+const CANONICAL_MAINNET_NETWORK_TAG: &str = "1-9b919beb41437b4e";
+const CANONICAL_TESTNET_NETWORK_TAG: &str = "2-cacc3b6fc60b798b";
 
 /// HTTP identity header names (lowercase as required by `HeaderName::from_static`).
 const CHAIN_ID_HEADER: &str = "x-kovanica-chain-id";
@@ -843,8 +843,8 @@ const OPENMETRICS_CONTENT_TYPE: &str = "application/openmetrics-text; version=1.
 /// Resolve the network tag advertised in `X-Kovanica-Network-Tag`.
 ///
 /// Uses the explicitly configured tag when non-empty, otherwise derives the
-/// canonical tag for Chain 1 (`1-f35df34c92001436`) and Chain 2
-/// (`2-24cdb5fadd98b207`), or `<chain_id>-0000000000000000` for other chains.
+/// canonical tag for Chain 1 (`1-9b919beb41437b4e`) and Chain 2
+/// (`2-cacc3b6fc60b798b`), or `<chain_id>-0000000000000000` for other chains.
 fn resolve_network_tag(chain_id: u64, configured: Option<&str>) -> String {
     if let Some(tag) = configured.map(str::trim).filter(|t| !t.is_empty()) {
         return tag.to_string();
@@ -3748,11 +3748,11 @@ mod http_tests {
     fn resolve_network_tag_derives_canonical_and_honours_override() {
         assert_eq!(
             resolve_network_tag(chain_id::MAINNET, None),
-            "1-f35df34c92001436"
+            "1-9b919beb41437b4e"
         );
         assert_eq!(
             resolve_network_tag(chain_id::TESTNET, None),
-            "2-24cdb5fadd98b207"
+            "2-cacc3b6fc60b798b"
         );
         assert_eq!(
             resolve_network_tag(chain_id::DEVNET, None),
@@ -3764,7 +3764,7 @@ mod http_tests {
         );
         assert_eq!(
             resolve_network_tag(chain_id::TESTNET, Some("   ")),
-            "2-24cdb5fadd98b207"
+            "2-cacc3b6fc60b798b"
         );
     }
 
@@ -4184,7 +4184,7 @@ mod http_tests {
                 .headers()
                 .get("X-Kovanica-Network-Tag")
                 .and_then(|v| v.to_str().ok()),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
         let exposed = health_res
             .headers()
@@ -4221,7 +4221,7 @@ mod http_tests {
                 .headers()
                 .get("X-Kovanica-Network-Tag")
                 .and_then(|v| v.to_str().ok()),
-            Some("2-24cdb5fadd98b207")
+            Some("2-cacc3b6fc60b798b")
         );
         let drip_exposed = drip_res
             .headers()
@@ -4282,7 +4282,7 @@ mod http_tests {
                 .headers()
                 .get("X-Kovanica-Network-Tag")
                 .and_then(|v| v.to_str().ok()),
-            Some("1-f35df34c92001436")
+            Some("1-9b919beb41437b4e")
         );
     }
 }

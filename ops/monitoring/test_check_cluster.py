@@ -19,32 +19,32 @@ class TestVerifyRpcIdentityHeaders(unittest.TestCase):
         self.assertEqual(
             check_cluster.CANONICAL_NETWORK_TAGS,
             {
-                1: "1-f35df34c92001436",
-                2: "2-24cdb5fadd98b207",
+                1: "1-9b919beb41437b4e",
+                2: "2-cacc3b6fc60b798b",
             },
         )
 
     def test_valid_chain1_headers_case_insensitive(self) -> None:
         headers = {
-            "x-kovanica-network-tag": "1-f35df34c92001436",
+            "x-kovanica-network-tag": "1-9b919beb41437b4e",
             "X-KOVANICA-RPC-VERSION": "0.9.1",
         }
         res = check_cluster.verify_rpc_identity_headers(headers, expected_chain_id=1)
         self.assertTrue(res["ok"])
         self.assertEqual(res["errors"], [])
-        self.assertEqual(res["network_tag"], "1-f35df34c92001436")
+        self.assertEqual(res["network_tag"], "1-9b919beb41437b4e")
         self.assertEqual(res["rpc_version"], "0.9.1")
-        self.assertEqual(res["expected_network_tag"], "1-f35df34c92001436")
+        self.assertEqual(res["expected_network_tag"], "1-9b919beb41437b4e")
 
     def test_valid_chain2_headers_without_expected_chain_id(self) -> None:
         headers = {
-            "X-Kovanica-Network-Tag": "2-24cdb5fadd98b207",
+            "X-Kovanica-Network-Tag": "2-cacc3b6fc60b798b",
             "X-Kovanica-Rpc-Version": "1.0.0",
         }
         res = check_cluster.verify_rpc_identity_headers(headers)
         self.assertTrue(res["ok"])
         self.assertEqual(res["errors"], [])
-        self.assertEqual(res["expected_network_tag"], "2-24cdb5fadd98b207")
+        self.assertEqual(res["expected_network_tag"], "2-cacc3b6fc60b798b")
 
     def test_chain1_canonical_tag_mismatch(self) -> None:
         headers = {
@@ -66,7 +66,7 @@ class TestVerifyRpcIdentityHeaders(unittest.TestCase):
 
     def test_cross_chain_mismatch(self) -> None:
         headers = {
-            "X-Kovanica-Network-Tag": "1-f35df34c92001436",
+            "X-Kovanica-Network-Tag": "1-9b919beb41437b4e",
             "X-Kovanica-Rpc-Version": "1.0.0",
         }
         res = check_cluster.verify_rpc_identity_headers(headers, expected_chain_id=2)
@@ -300,13 +300,13 @@ class TestEvaluateIndexerHealth(unittest.TestCase):
 class TestEvaluateFaucetHealth(unittest.TestCase):
     def test_healthy_plain_text_faucet_with_canonical_headers(self) -> None:
         headers = {
-            "X-Kovanica-Network-Tag": "2-24cdb5fadd98b207",
+            "X-Kovanica-Network-Tag": "2-cacc3b6fc60b798b",
             "X-Kovanica-Chain-Id": "2",
         }
         res = check_cluster.evaluate_faucet_health("OK", headers=headers)
         self.assertTrue(res["ok"])
         self.assertEqual(res["status"], "ok")
-        self.assertEqual(res["network_tag"], "2-24cdb5fadd98b207")
+        self.assertEqual(res["network_tag"], "2-cacc3b6fc60b798b")
         self.assertEqual(res["alerts"], [])
         self.assertEqual(res["warnings"], [])
 
@@ -314,11 +314,11 @@ class TestEvaluateFaucetHealth(unittest.TestCase):
         payload = {
             "status": "ok",
             "balance_atoms": 500_000_000_000,
-            "network_tag": "2-24cdb5fadd98b207",
+            "network_tag": "2-cacc3b6fc60b798b",
         }
         res = check_cluster.evaluate_faucet_health(
             payload,
-            headers={"x-kovanica-network-tag": "2-24cdb5fadd98b207"},
+            headers={"x-kovanica-network-tag": "2-cacc3b6fc60b798b"},
             min_balance_atoms=100_000_000_000,
         )
         self.assertTrue(res["ok"])
@@ -330,7 +330,7 @@ class TestEvaluateFaucetHealth(unittest.TestCase):
             "status": "ok",
             "balance_atoms": 50_000_000_000,
         }
-        headers = {"X-Kovanica-Network-Tag": "2-24cdb5fadd98b207"}
+        headers = {"X-Kovanica-Network-Tag": "2-cacc3b6fc60b798b"}
         res = check_cluster.evaluate_faucet_health(
             payload,
             headers=headers,
@@ -340,7 +340,7 @@ class TestEvaluateFaucetHealth(unittest.TestCase):
         self.assertTrue(any("below minimum floor" in a for a in res["alerts"]))
 
     def test_faucet_wrong_canonical_tag_alerts(self) -> None:
-        headers = {"X-Kovanica-Network-Tag": "1-f35df34c92001436"}
+        headers = {"X-Kovanica-Network-Tag": "1-9b919beb41437b4e"}
         res = check_cluster.evaluate_faucet_health("OK", headers=headers)
         self.assertFalse(res["ok"])
         self.assertTrue(any("canonical network tag mismatch" in a for a in res["alerts"]))
@@ -352,7 +352,7 @@ class TestEvaluateFaucetHealth(unittest.TestCase):
 
     def test_faucet_wrong_chain_id_header_alerts(self) -> None:
         headers = {
-            "X-Kovanica-Network-Tag": "2-24cdb5fadd98b207",
+            "X-Kovanica-Network-Tag": "2-cacc3b6fc60b798b",
             "X-Kovanica-Chain-Id": "1",
         }
         res = check_cluster.evaluate_faucet_health("OK", headers=headers)
@@ -367,7 +367,7 @@ class TestEvaluateFaucetHealth(unittest.TestCase):
 
         res_bad_status = check_cluster.evaluate_faucet_health(
             {"status": "unavailable", "balance_atoms": -5},
-            headers={"X-Kovanica-Network-Tag": "2-24cdb5fadd98b207"},
+            headers={"X-Kovanica-Network-Tag": "2-cacc3b6fc60b798b"},
         )
         self.assertFalse(res_bad_status["ok"])
         self.assertGreaterEqual(len(res_bad_status["alerts"]), 2)
