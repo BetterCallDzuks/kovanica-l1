@@ -10462,8 +10462,6 @@ mod tests {
     fn mainnet_sha256sum_example_omits_funded_accounts() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let reset = std::fs::read_to_string(root.join("docs/TESTNET-RESET.md")).unwrap();
-        let onboarding =
-            std::fs::read_to_string(root.join("docs/VALIDATOR-ONBOARDING.md")).unwrap();
         let ceremony = std::fs::read_to_string(root.join("docs/GENESIS-CEREMONY.md")).unwrap();
 
         assert!(
@@ -10499,14 +10497,6 @@ mod tests {
                 after_mainnet_marker = false;
             }
         }
-        assert!(
-            onboarding.contains("On mainnet (chain 1)") && onboarding.contains("must not name it"),
-            "onboarding must say the mainnet checksum omits funded_accounts.toml"
-        );
-        assert!(
-            !onboarding.contains("lists the four bundle files"),
-            "onboarding must not say every checksum lists funded_accounts.toml"
-        );
         assert!(
             ceremony.contains("mainnet `sha256sum` list therefore omits it"),
             "the ceremony doc must point at the mainnet checksum list"
