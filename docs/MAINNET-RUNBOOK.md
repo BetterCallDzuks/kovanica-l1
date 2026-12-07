@@ -3,7 +3,7 @@
 > **Network:** kovanica-mainnet (chain ID `1`)
 > **Ticker:** KVNC (9 decimals; `1 KVNC = 10^9` atoms)
 > **Consensus:** Hybrid PoW + GHOSTDAG. Stake is not used for consensus.
-> **Status:** Operational runbook. Frozen parameters, ceremony addresses (`1-9b919beb41437b4e`), grey-cloud bootnode DNS (`mainnet.kovanica.online:8000`), public RPC hostname (`rpc.kovanica.online`), and treasury custody (single founder) are locked. Launch time is **2027-01-01 12:00 UTC**.
+> **Status:** Operational runbook. Frozen parameters, ceremony addresses (`1-9b919beb41437b4e`), grey-cloud bootnode DNS (`seed.mainnet.kovanica.online:8000`), public RPC hostname (`rpc.kovanica.online`), and treasury custody (single founder) are locked. Launch time is **2027-01-01 12:00 UTC**.
 > **Consensus impact:** None. This runbook tells operators how to start clients. It does not change consensus bytes, genesis files, or a live deploy.
 
 Read [`AGENT-RULES.md`](AGENT-RULES.md) before acting on this document. Key generation and the genesis file set are in [`KEY-CEREMONY.md`](KEY-CEREMONY.md) and [`GENESIS-CEREMONY.md`](GENESIS-CEREMONY.md). Mining mechanics are in [`MINING.md`](MINING.md).
@@ -48,7 +48,7 @@ Confirm the binary matches this table. Operators do not override these in config
 | Easiest target / `MAX_TARGET_BITS` | `0x1f00ffff` |
 | Hardest target / `MIN_TARGET_BITS` | `0x01010000` |
 | Genesis time | `0` |
-| Bootnode | `mainnet.kovanica.online:8000` |
+| Bootnode | `seed.mainnet.kovanica.online:8000` |
 | BIP44 coin type | `3007` (`m/44'/3007'/<account>'/<change>'/<index>'`) |
 | Public launch | 1.1.2027 |
 | Address | PRO-21: `kvnc` + 57 bech32 chars + `dag` |
@@ -68,7 +68,7 @@ The owner-custody mainnet genesis ceremony (`#72`, `v1.0.3-node`) was refreshed 
 | Bootstrap seeds (address + 32-byte public key, count 1..=20, recommend 3–5) | **5 bootstrap seeds locked** in `mainnet/genesis_validators.toml` (`stake = 0`) |
 | Mainnet network tag `1-<16 hex chars>` | **`1-9b919beb41437b4e`** (owner-custody re-genesis 2026-12-03; bundle `kovanica-chain1-genesis.tar.gz` sha256 `d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`) |
 | DNS A/AAAA for `mainnet.kovanica.online` | **Verified grey-cloud + TCP `8000` OPEN** (2026-11-25 live DNS/TCP probe) |
-| Extra seed DNS names | **None** (single primary bootnode `mainnet.kovanica.online:8000`; confirmed Toni 2026-11-25) |
+| Extra seed DNS names | **None** (single primary bootnode `seed.mainnet.kovanica.online:8000`; confirmed Toni 2026-11-25) |
 | Public RPC hostname | **`rpc.kovanica.online`** (confirmed Toni 2026-11-25) |
 | Exact UTC start on 1.1.2027 | **`12:00 UTC`** (confirmed Toni 2026-11-25) |
 | Treasury custodians | **Single founder** (offline cold key; confirmed Toni 2026-11-25) |
@@ -99,7 +99,7 @@ data_dir = "/var/lib/kovanica"
 listen_addr = "0.0.0.0:8000"
 rpc_addr = "127.0.0.1"
 rpc_port = 8545
-bootnodes = ["mainnet.kovanica.online:8000"]
+bootnodes = ["seed.mainnet.kovanica.online:8000"]
 treasury_address = "<OPEN: treasury PRO-21 address>"
 round_duration_ms = 4000
 max_peers = 50
@@ -122,7 +122,7 @@ Bind RPC to loopback unless the host is the public RPC and the auth and the rate
 P2P is TCP `8000` with libp2p Noise and Yamux. The frozen bootnode string is the DNS name and the port:
 
 ```text
-mainnet.kovanica.online:8000
+seed.mainnet.kovanica.online:8000
 ```
 
 The DNS record for that name is grey-cloud (DNS only). An HTTP proxy in front of port `8000` breaks the handshake. The ceremony writes this name into `bootnodes.toml` and does not write an IP. Peer ids are created on the seed when `p2p_node.key` appears in the data directory. That key stays on the seed. It is not a ceremony input and it is not committed.

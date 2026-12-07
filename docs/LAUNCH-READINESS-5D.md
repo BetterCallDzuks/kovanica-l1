@@ -72,8 +72,8 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 | `testnet.kovanica.online` | Canonical public testnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
 | `mainnet.kovanica.online` | Canonical public mainnet bootstrap | 3+ A records (one per seed host) | Grey-cloud only |
 
-- Peers configure `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000` or
-  `mainnet.kovanica.online:8000`; the resolver returns every seed IP, so one dead
+- Peers configure `KOVANICA_DNS_SEEDS=seed.testnet.kovanica.online:8000` or
+  `seed.mainnet.kovanica.online:8000`; the resolver returns every seed IP, so one dead
   seed does not stop bootstrap. `KOVANICA_BOOTNODES` still accepts explicit
   `host:port` or multiaddr entries.
 - `seed.kovanica.online:8000` stays the dynamic discovery fallback and can be
@@ -94,8 +94,7 @@ bootstrap, and rehearse the relaunch before the new host arrives.
 >    `seed.mainnet.kovanica.online` for P2P; or
 > 3. co-locate nginx on the seed hosts and serve both from the same name.
 >
-> This is **open**; the rest of the plan is unaffected because the hostname is
-> configuration, not code.
+> **Decided (2026-12-07 — Option A):** Bare `kovanica.online`, `testnet.kovanica.online`, and `mainnet.kovanica.online` stay Cloudflare-proxied HTTPS via `kovanica-tunnel` (Armbian staging host); grey-cloud `seed.testnet.kovanica.online:8000` and `seed.mainnet.kovanica.online:8000` serve P2P TCP `:8000`.
 
 ### 3.2 Hosting fleet (proposal — NOT decided, NOT ordered)
 
@@ -182,11 +181,11 @@ release notes; prove the node survives one dead seed.
   `mainnet.kovanica.online` each return every seed IP; `seed.kovanica.online`
   remains the DNS seeder zone.
 - [x] Update `config.example.toml` to document `dns_seeds` as the canonical path
-  (`testnet.kovanica.online:8000` / `mainnet.kovanica.online:8000`) and keep
+  (`seed.testnet.kovanica.online:8000` / `seed.mainnet.kovanica.online:8000`) and keep
   `bootnodes = []` for explicit entries.
 - [x] Update `ops/testnet/seed1.env.example` and `seed3.env.example`; add a
   `seed2.env.example`; set
-  `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000,seed.kovanica.online:8000`.
+  `KOVANICA_DNS_SEEDS=seed.testnet.kovanica.online:8000,seed.kovanica.online:8000`.
 - [x] Update docs that currently claim seed1-only:
   `README.md`, `node/README.md`, `node/scripts/install.sh`,
   `docs/TESTNET-SEED-NODES.md`, `docs/SEED-DNS-AUDIT.md`, `docs/MINING.md`,
@@ -194,7 +193,7 @@ release notes; prove the node survives one dead seed.
   `docs/AUDIT-CHECKLIST.md`, `docs/AUDITOR-INVITATION.md`,
   `docs/MAINNET-FREEZE-CHECKLIST.md`.
 - [x] Update `.github/workflows/release-node.yml` release notes to use
-  `testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
+  `seed.testnet.kovanica.online:8000` instead of `seed1.kovanica.online:8000`.
 - [x] Add config validation in the node: **duplicates are rejected**; an empty
   bootstrap list is **allowed** (a seed may legitimately start with no peers);
   log a warning when the DNS seeds resolve to fewer than two IPs.
@@ -295,7 +294,7 @@ snapshot verified.
 - [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual
   risk).
 - [ ] Walk `docs/MAINNET-FREEZE-CHECKLIST.md` and close open items.
-- [ ] Verify independent community seed nodes & miners can bootstrap and mine cleanly via `testnet.kovanica.online:8000` / `mainnet.kovanica.online:8000`.
+- [ ] Verify independent community seed nodes & miners can bootstrap and mine cleanly via `seed.testnet.kovanica.online:8000` / `seed.mainnet.kovanica.online:8000`.
 - [ ] Rehearse `docs/MAINNET-RUNBOOK.md` incident paths (stalled height, partition,
   corrupt store, double miner).
 
@@ -348,7 +347,7 @@ snapshot verified.
 - [ ] SSH keys only, no password auth; fail2ban and UFW on every host.
 - [ ] Secrets only in `/etc/kovanica/*.env` (`0600`), never in git or docs.
 - [x] Run `gitleaks`, `cargo audit` and `cargo deny` before launch (PR #48 bumped `snow` to `0.10.2`, clearing `RUSTSEC-2026-0626`; all CI gates green).
-- [x] Publish release checksums and verify them on install (`v0.3.0-node` `SHA256SUMS` published and verified via `node/scripts/install.sh --no-service`).
+- [x] Publish release checksums and verify them on install (`v1.0.3-node` `SHA256SUMS` published and verified via `node/scripts/install.sh --no-service`).
 
 ## 7. Risk register
 

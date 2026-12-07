@@ -48,7 +48,7 @@ These match [`AGENT-RULES.md`](AGENT-RULES.md). The ceremony script does not acc
 | Mainnet easiest target / `MAX_TARGET_BITS` | `0x1f00ffff` |
 | Mainnet hardest target (`MIN_TARGET_BITS`) | `0x01010000` |
 | Genesis time | `0` (not a ceremony input) |
-| Bootnode | `mainnet.kovanica.online:8000` |
+| Bootnode | `seed.mainnet.kovanica.online:8000` |
 | BIP44 coin type | `3007` |
 | Public launch | 1.1.2027 |
 
@@ -187,7 +187,7 @@ What the script does:
 2. Writes `genesis_validators.toml` (legacy file name; entries are bootstrap seed identities, not validators, and `funded_accounts.toml` on non-mainnet chains holds mining-reward/faucet recipients) with `chain_id = 1`, `emission_policy = "no-stake-82m"`, `treasury_address`, and one `[[validator]]` per seed. No `stake` field.
 3. Writes `founder_premine.hex` as a single line: the founder address.
 4. Runs `kovanica-node genesis` with `--emission-policy no-stake-82m`. `genesis.json` is a preview of allocations. A running node does not load balances from it. State comes from `genesis_validators.toml`, `founder_premine.hex`, and `KOVANICA_TREASURY_ADDRESS`.
-5. Writes `bootnodes.toml` with `mainnet.kovanica.online:8000`.
+5. Writes `bootnodes.toml` with `seed.mainnet.kovanica.online:8000`.
 6. Writes `SHA256SUMS` over `genesis_validators.toml`, `founder_premine.hex`, `genesis.json`, and `bootnodes.toml`.
 
 The script does not write `funded_accounts.toml`. That file is forbidden on chain ID 1.
@@ -200,7 +200,7 @@ Check the preview before anyone copies it:
 - `mining_subsidy_budget_kovanica` is `82000000`.
 - `emission_policy` is `no-stake-82m`.
 - No `PLACEHOLDER_` string remains.
-- Bootnode list is `mainnet.kovanica.online:8000` and contains no IP address.
+- Bootnode list is `seed.mainnet.kovanica.online:8000` and contains no IP address.
 
 `--chain-id 1` is implied by `--network mainnet`. Genesis time is not a flag. The genesis timestamp stays `0`.
 
@@ -254,7 +254,7 @@ The bundle refuses keys, keystores, and `config.toml`. `expected-tag` inside the
 - [ ] Output directory is not `mainnet/` and was not committed from this draft.
 - [ ] `SHA256SUMS` verifies.
 - [ ] Preview amounts match section 2 (200 000 / 8 000 000 / 0 / 82 000 000).
-- [ ] `bootnodes.toml` is `mainnet.kovanica.online:8000`.
+- [ ] `bootnodes.toml` is `seed.mainnet.kovanica.online:8000`.
 - [ ] `funded_accounts.toml` is absent.
 - [ ] `kovanica-node network-tag` is identical on every node and starts with `1-`.
 - [ ] No `PLACEHOLDER_` token remains in the output.

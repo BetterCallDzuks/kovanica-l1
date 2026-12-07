@@ -4,7 +4,7 @@
 **Date:** 2026-11-27  
 **Codebase:** `kovanica` (Hybrid PoW + GHOSTDAG, account-based, Wasmi execution)  
 **Repository:** `https://github.com/BetterCallDzuks/kovanica-l1`  
-**Pinned Commit (`main`):** `7889fdf` (Waves A–D, Balanced Fixed Fees, KVP-106 RWA, Multi-Chain Bridge, real `p256` 0.14 & `fips204` ML-DSA-65, full P0/P1/P2/P3 security hardening suite, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId)  
+**Pinned Commit (`main`):** `e059844` (Waves A–D, Balanced Fixed Fees, KVP-106 RWA, Multi-Chain Bridge, real `p256` 0.14 & `fips204` ML-DSA-65, full P0/P1/P2/P3 security hardening suite, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId)  
 **License:** GPL-3.0-or-later  
 **Native Coin:** **KVNC** (9 decimals; `ONE_KVNC = 10^9`)  
 

@@ -18,10 +18,10 @@ Chain 4 (`TESTNET_V2`) is **retired** and no longer registered: a binary built
 from current `main` refuses to start on it. See
 `docs/dev/CANONICAL-TESTNET-2.md`.
 
-## Install (kovanica-testnet, release `v1.0.0-node`)
+## Install (kovanica-testnet, release `v1.0.3-node`)
 
-The default installer downloads `v1.0.0-node`, writes a bootnode of
-`testnet.kovanica.online:8000` (DNS name only; every A record is used), and refuses to finish unless
+The default installer downloads `v1.0.3-node`, writes a bootnode of
+`seed.testnet.kovanica.online:8000` (DNS name only; every A record is used), and refuses to finish unless
 `kovanica-node network-tag` prints `2-cacc3b6fc60b798b`.
 
 ```sh
@@ -39,7 +39,7 @@ The installer:
    `/var/lib/kovanica`), refusing a data directory that already holds chain
    data;
 4. writes a non-validating config (`/etc/kovanica/kovanica.toml`) with
-   `testnet.kovanica.online:8000` as the bootnode (DNS name only; every A
+   `seed.testnet.kovanica.online:8000` as the bootnode (DNS name only; every A
    record becomes a bootstrap peer) and RPC bound to loopback;
 5. runs `kovanica-node --check-config` and `kovanica-node network-tag` against
    that candidate config and **refuses to continue** on a mismatch, before the
@@ -110,10 +110,10 @@ next to the binaries. Details and the refusal rules: `docs/TESTNET-RESET.md`.
     db73084691683004c040897607cdb2f689aa5976ca6c09bf8226efffd87238d0  genesis_validators.toml
     ```
 
-- **Command to attach the bundle to `v0.3.0-node`:**
+- **Command to attach the bundle to `v1.0.3-node`:**
 
   ```sh
-  gh release upload v0.3.0-node /tmp/kovanica-testnet-genesis.tar.gz
+  gh release upload v1.0.3-node /tmp/kovanica-testnet-genesis.tar.gz
   ```
 
 ## State sync: full-state commitment is activated at round 500 000
@@ -173,16 +173,16 @@ blocked status: [`docs/FAUCET-FUNDING.md`](../docs/FAUCET-FUNDING.md).
 ## Cutting a release
 
 ```sh
-git tag -a v1.0.0-node <merge SHA> -m "kovanica-node 1.0.0 (kovanica-testnet)"
-git push origin v1.0.0-node
+git tag -a v1.0.3-node <merge SHA> -m "kovanica-node 1.0.0 (kovanica-testnet)"
+git push origin v1.0.3-node
 ```
 
 The workflow builds both architectures, fails unless `network-tag` prints
 `2-cacc3b6fc60b798b`, and on a tag publishes the tarballs, the
 kovanica-testnet genesis bundle and `SHA256SUMS`. `workflow_dispatch` builds
 the same artifacts and does not publish. The installer defaults to
-`VERSION=1.0.0` and pins that network tag. Earlier tags `v0.1.0-node`,
-`v0.2.0-node` and `v0.3.0-node` stay where they are.
+`VERSION=1.0.3` and pins that network tag. Earlier tags `v0.1.0-node`,
+`v0.2.0-node` and `v1.0.3-node` stay where they are.
 
 > The release workflow cuts the kovanica-testnet bundle from `testnet/chain2/`
 > with `kovanica-node genesis-bundle --chain-id 2` and requires the computed

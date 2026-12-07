@@ -452,7 +452,7 @@ run_validator = false
 rpc_rate_limit_per_min = 3600
 
 # Canonical mainnet bootstrap name (every A record becomes a peer)
-dns_seeds = ["mainnet.kovanica.online:8000"]
+dns_seeds = ["seed.mainnet.kovanica.online:8000"]
 ```
 
 ### 6.2 Systemd Unit File (`/etc/systemd/system/kovanica-query-node.service`)

@@ -90,7 +90,7 @@ Steps:
 3. **Key generation.** Reports the throwaway keys when `--generate-keys` was
    given; otherwise the input key configuration is untouched.
 4. **Write `bootnodes.toml`** with the network seed
-   (`testnet.kovanica.online:8000` or `mainnet.kovanica.online:8000`).
+   (`seed.testnet.kovanica.online:8000` or `seed.mainnet.kovanica.online:8000`).
 
 The default `--output` is `./genesis-out/`, which is gitignored. The script
 refuses an output that would land on a committed artefact
@@ -263,7 +263,7 @@ The ceremony script verifies:
 1. Emission policy is `no-stake-82m`.
 2. No stake allocations are written (`genesis_validator_allocation_atoms = 0` and `genesis_validator_allocation_kovanica = 0`).
 3. `funded_accounts.toml` is not generated (strictly prohibited on kovanica-mainnet).
-4. Bootnodes config points to DNS endpoints only (e.g. `mainnet.kovanica.online:8000`), never raw IP addresses.
+4. Bootnodes config points to DNS endpoints only (e.g. `seed.mainnet.kovanica.online:8000`), never raw IP addresses.
 5. A cryptographic `SHA256SUMS` manifest is generated for the ceremony outputs (covering `genesis_validators.toml`, `founder_premine.hex`, `genesis.json`, and `bootnodes.toml`).
 
 *(Note: Target block time of 4 seconds, GHOSTDAG $K=5$, and fee split of 3/4 burn and 1/4 miner are enforced directly by `kovanica-consensus` and `kovanica-params`, not checked by the ceremony script.)*
@@ -298,7 +298,7 @@ The following consensus parameters and network configuration items are fixed in 
 2. **Treasury allocation & vesting:** 8,000,000 KVNC total (`TREASURY_TOTAL = 8_000_000 * ONE_KUNA`), vesting at 1,000,000 KVNC per year (`TREASURY_ANNUAL = 1_000_000 * ONE_KUNA`) over 8 years (`TREASURY_YEARS = 8`), bound to `--treasury-address`.
 3. **Max target bits / difficulty ceiling:** `MAX_TARGET_BITS = 0x1f00ffff` (canonical production consensus ceiling in `crates/kovanica-params/src/lib.rs`).
 4. **Genesis timestamp:** Genesis time is not a ceremony input; the genesis block timestamp is 0 by consensus protocol invariant.
-5. **Default bootnode endpoint:** `mainnet.kovanica.online:8000` hardcoded as the default mainnet seed endpoint in `ops/genesis/ceremony.sh:319` (must resolve via grey-cloud DNS to the mainnet seeder host).
+5. **Default bootnode endpoint:** `seed.mainnet.kovanica.online:8000` hardcoded as the default mainnet seed endpoint in `ops/genesis/ceremony.sh:319` (must resolve via grey-cloud DNS to the mainnet seeder host).
 
 ---
 

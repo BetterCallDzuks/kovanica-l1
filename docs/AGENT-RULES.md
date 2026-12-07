@@ -36,7 +36,7 @@ These are locked. Any PR that alters them without an explicit Toni decision is r
 | Public launch | 1.1.2027 | AGENTS / STATE |
 | BIP44 coin type | 3007 | wallet-core |
 | Genesis time (mainnet) | 0 | Toni decision |
-| Bootnode (mainnet) | `mainnet.kovanica.online:8000` | Toni decision |
+| Bootnode (mainnet) | `seed.mainnet.kovanica.online:8000` | Toni decision |
 | MAX_TARGET_BITS (mainnet) | `0x1f00ffff` | Toni decision |
 
 Legacy Mysticeti constants (`WAVE_LENGTH`, `EPOCH_ROUNDS`, `MIN_VALIDATOR_STAKE`, `JAIL_ROUNDS`, etc.) stay in the tree but are **non-consensus** under hybrid. Do not re-activate them. Do not delete them without a dedicated cleanup PR that Toni approved.
@@ -80,7 +80,7 @@ A change to `calculate_next_target_bits`, reward math, header format, or commit 
 - **No replacement host has been decided or ordered.** The Hostinger fleet in `docs/LAUNCH-READINESS-5D.md` §3.2 is a proposal only; do not treat its hostnames as real infrastructure.
 - Do not SSH to, deploy to, or monitor `seed1` / `seed2` / `seed3`; those names are retired.
 - Network tag stays `2-cacc3b6fc60b798b` for the relaunch unless a re-genesis changes it.
-- Tag `v0.3.0-node` stays on `e3fce499afe6637b2a594b60306aef6312ef4bbf`. Do not move it.
+- Tag `v1.0.3-node` stays on `e3fce499afe6637b2a594b60306aef6312ef4bbf`. Do not move it.
 - Consensus remains Hybrid PoW + GHOSTDAG. No stake. No validator set.
 - Historical deploy before the outage: `9758ffe0d0129dd58851d916d183753618fd71de`; tree `/opt/kovanica-testnet-e3fce499`; backup `/root/kovanica-backup/20261116-pre-e3fce499/`.
 - Historical faucet address: `kvnc8a4atp0g5tngcua9h90anhel7233alyd5y88h0yc592cv8adu5uyz46d3dag`. Balance and funding state must be re-checked after relaunch; do not assume it is live.
