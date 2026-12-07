@@ -370,7 +370,7 @@ Default network configuration parameters (`crates/kovanica-node/src/config.rs`):
 
 ### Chain ID Registry
 - **`1`**: **kovanica-mainnet** (chain ID 1) (`MAINNET`) — strictly enforces PRO-21 canonical base32 addresses; consensus parameters frozen. Official network tag: `1-9b919beb41437b4e`. `funded_accounts.toml` strictly forbidden. Release tag `v1.0.0-mainnet`.
-- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-cacc3b6fc60b798b`. Node release: `v0.3.0-node`. External peers bootstrap at `testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **As of 2026-11-30 the testnet is down: the old `seed1` host was lost and no replacement is ordered (see `docs/LAUNCH-READINESS-5D.md`).**
+- **`2`**: **kovanica-testnet** (chain ID 2) (`TESTNET` / `HYBRID_TESTNET`) — canonical Hybrid PoW + GHOSTDAG public testnet; enforces PRO-21 base32 addresses (legacy hex rejected). Official network tag: `2-cacc3b6fc60b798b`. Node release: `v1.0.3-node`. External peers bootstrap at `seed.testnet.kovanica.online:8000` (DNS name only; the name resolves to every seed). **As of 2026-11-30 the testnet is down: the old `seed1` host was lost and no replacement is ordered (see `docs/LAUNCH-READINESS-5D.md`).**
 - **`3`**: **kovanica-devnet** (chain ID 3, also used for local single-node testing) (`DEVNET`) — devnet; lenient address parsing; allows parameter overrides.
 
 ### Operator CLI & Observability Surfaces
@@ -420,7 +420,7 @@ The Kovanica project uses four versioning schemes:
 | **Mainnet RC** | Mainnet release candidate | `v1.0.0-mainnet` | Planned Git tag on `kovanica-l1` |
 | **TS SDK** | `kovanica-sdk` TypeScript package | `v1.0.0` | `kovanica-sdk/package.json` |
 
-The Rust workspace version (`1.0.3`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-cacc3b6fc60b798b`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the current node release is tagged `v1.0.3-node` (earlier `v1.0.1-node`, `v1.0.0-node`, and `v0.3.0-node` releases remain valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
+The Rust workspace version (`1.0.3`) applies to all crates in `kovanica-l1` and is bumped together. The node release tag (`vX.Y.Z-node`) is a prebuilt binary artifact for a specific network tag (e.g. chain 2 testnet `2-cacc3b6fc60b798b`); `release-node.yml` requires `X.Y.Z` to equal the `kovanica-node` crate version, which inherits `[workspace.package] version`, so the current node release is tagged `v1.0.3-node` (earlier `v1.0.1-node`, `v1.0.3-node`, and `v1.0.3-node` releases remain valid and installable). The mainnet RC tag (`v1.0.0-mainnet`) will be created at mainnet launch (`1.1.2027`).
 
 In `STATE.md`, the reference to `kovanica-sdk ... (v0.3.0)` refers to the **TypeScript SDK package** (`kovanica-sdk/package.json`), not the Rust workspace crate.
 
@@ -442,5 +442,5 @@ In `STATE.md`, the reference to `kovanica-sdk ... (v0.3.0)` refers to the **Type
 | **[BetterCallDzuks/kovanica-sdk](https://github.com/BetterCallDzuks/kovanica-sdk)** | Official TypeScript SDK (`v0.5.0`) — browser & Node.js client, failover transport, facades, offline codecs & air-gap envelopes |
 | **[BetterCallDzuks/kovanica-web](https://github.com/BetterCallDzuks/kovanica-web)** | Public site, BlockDAG Explorer, Faucet, Pool portal & API Reference (`kovanica.online`) |
 | **[BetterCallDzuks/kovanica-apps](https://github.com/BetterCallDzuks/kovanica-apps)** | Client apps — `wallet-web`, `console-desktop`, `node-desktop`, `desktop`, Android & iOS (see [`apps/README.md`](apps/README.md)) |
-| **[BetterCallDzuks/kovanica-playground](https://github.com/BetterCallDzuks/kovanica-playground)** | Interactive developer RPC console & 7 `kovanica-sdk v0.5.0` studios |
+| **[BetterCallDzuks/kovanica-playground](https://github.com/BetterCallDzuks/kovanica-playground)** | Interactive developer RPC console & 7 `kovanica-sdk v1.0.1` studios |
 

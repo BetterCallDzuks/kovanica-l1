@@ -1,9 +1,9 @@
 # Testnet seed nodes — kovanica L1
 
-**Network:** kovanica-testnet (chain ID 2). Node release: `v0.3.0-node`.
+**Network:** kovanica-testnet (chain ID 2). Node release: `v1.0.3-node`.
 **Network Tag:** `2-cacc3b6fc60b798b`
 **Topology:** 3+ seed hosts behind one grey-cloud DNS name (target; no hosts are live as of 2026-11-30)
-**External peers:** bootstrap at `testnet.kovanica.online:8000`. The name resolves to every seed IP; nodes try each address.
+**External peers:** bootstrap at `seed.testnet.kovanica.online:8000`. The name resolves to every seed IP; nodes try each address.
 **P2P:** TCP 8000, libp2p swarm
 **RPC:** 8545 (loopback-only on seeds)
 
@@ -29,7 +29,7 @@
 
 ## Topology note
 
-Peers only need `testnet.kovanica.online:8000`. It must return one A record per
+Peers only need `seed.testnet.kovanica.online:8000`. It must return one A record per
 seed host, on distinct hosts and ideally distinct regions. A node adds every
 resolved address as a bootstrap peer, so one dead seed does not stop bootstrap.
 There is no `seed1`-only topology and no `seed1.kovanica.online` public alias.

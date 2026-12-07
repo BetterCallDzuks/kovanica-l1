@@ -38,9 +38,9 @@ All full nodes, miners, and seed nodes should configure the canonical name throu
 
 ```bash
 # Testnet
-KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000
+KOVANICA_DNS_SEEDS=seed.testnet.kovanica.online:8000
 # Mainnet
-KOVANICA_DNS_SEEDS=mainnet.kovanica.online:8000
+KOVANICA_DNS_SEEDS=seed.mainnet.kovanica.online:8000
 ```
 
 `dns_seeds` is preferred over `bootnodes` for the canonical name: the node
@@ -213,7 +213,7 @@ services:
     network_mode: host
     environment:
       KOVANICA_LISTEN_ADDR: "0.0.0.0:8000"
-      KOVANICA_DNS_SEEDS: "testnet.kovanica.online:8000"
+      KOVANICA_DNS_SEEDS: "seed.testnet.kovanica.online:8000"
       KOVANICA_MAX_PEERS: "50"
       # KOVANICA_RPC_AUTH: set a bearer token; never disable on a public host
       KOVANICA_RPC_RATE_LIMIT_PER_MIN: "0"
@@ -246,7 +246,7 @@ volumes:
 3. [ ] Deploy the seed node on each host with `docker-compose.seed.yml`
 4. [ ] Add **3+** grey-cloud A records under `testnet.kovanica.online` (TTL 300)
 5. [ ] Verify every address: `./scripts/check-dns-seeds.sh --network testnet --min-healthy 2`
-6. [ ] Configure peers with `KOVANICA_DNS_SEEDS=testnet.kovanica.online:8000`
+6. [ ] Configure peers with `KOVANICA_DNS_SEEDS=seed.testnet.kovanica.online:8000`
 7. [ ] For mainnet: provision **3+** seed hosts and add 3+ A records under `mainnet.kovanica.online`
 
 ### Phase 2: Genesis Ceremony (T-1 week, Hybrid PoW + GHOSTDAG, NoStake82M)
