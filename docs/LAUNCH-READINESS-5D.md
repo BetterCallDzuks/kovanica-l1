@@ -263,7 +263,7 @@ snapshot verified.
 **Tasks**
 
 - [x] Re-genesis verified on chain ID `2` from canonical `testnet/chain2/`; reproduces canonical tag `2-cacc3b6fc60b798b` (no cross-repo tag break). Recorded in `docs/TESTNET-RESET.md` (PR #49).
-- [x] Generate the genesis bundle deterministically; published on `v0.3.0-node` (`04d8984`) and carried through `v1.0.2-node` (`fc78fee`) with SHA256 `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
+- [x] Generate the genesis bundle deterministically; refreshed for owner-custody re-genesis on `v1.0.3-node` (`308b765`) with SHA256 `ca285b3fdcf764586e77ad1e26f65d9759e380a63f0d100e34e1332dc2acc9f9` recorded in `docs/TESTNET-RESET.md`, `docs/TESTNET-SEED-NODES.md`, and release notes.
 - [ ] Generate P2P keys on each fleet host with `ops/testnet/gen-p2p-key.sh`; back up
   offline; never commit (staging Armbian seed key backed up to `0600` archive).
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-t-seed-1..3` (DE/FR/UK)
@@ -287,9 +287,9 @@ snapshot verified.
 **Tasks**
 
 - [x] Dry-run the key ceremony with `ops/genesis/ceremony.sh` and
-  `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-9b919beb41437b4e` (bundle SHA256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`).
+  `docs/KEY-CEREMONY.md`; verified `--generate-keys` refusal, byte-identical determinism against `mainnet/`, and canonical tag `1-9b919beb41437b4e` (bundle SHA256 `d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`).
 - [x] Freeze and verify the deterministic genesis hash (`mainnet/SHA256SUMS` verified); mainnet release bundle cut verified locally.
-- [x] Produce release artifacts with checksums (`v1.0.2-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
+- [x] Produce release artifacts with checksums (`v1.0.3-node`: x86_64, aarch64, chain-2 genesis bundle, `SHA256SUMS`); verified clean-host `node/scripts/install.sh --no-service` install end-to-end.
 - [ ] Once §3.2 is approved and ordered, provision `kvnc-m-seed-1..3` (DE/FR/US)
   and `kvnc-m-svc` (UK); DNS-only; monitoring and backups applied.
 - [ ] Add one non-Hostinger mainnet seed if an account is available (§3.2 residual

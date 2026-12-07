@@ -59,14 +59,14 @@ The DAA aims at 4 seconds and clamps to those two bit values. Operators do not w
 
 ## 3. Launch ceremony & operational parameters
 
-The offline mainnet genesis ceremony (`#290`) was executed on `2026-11-17` with public artifacts committed under `mainnet/` (`SHA256SUMS`, `genesis.json`, `genesis_validators.toml`, `founder_premine.hex`, `bootnodes.toml`). Remaining launch decisions were locked on `2026-11-25`:
+The owner-custody mainnet genesis ceremony (`#72`, `v1.0.3-node`) was refreshed on `2026-12-03` with public artifacts committed under `mainnet/` (`SHA256SUMS`, `genesis.json`, `genesis_validators.toml`, `founder_premine.hex`, `bootnodes.toml`). Launch parameters:
 
 | Item | State |
 |---|---|
-| Founder PRO-21 address | `kvnc2yuzlhwfvp7v44yje2cgtfy540q8vv6c780ug3xfel36kswhpwnfthzxvdag` (locked in `mainnet/genesis.json`) |
-| Treasury PRO-21 address | `kvncd2xkjdt78kyqc4ekret0wr3dnnrr3wyxdwmykkwujrpp3l3l6p80mk2dgdag` (locked in `mainnet/genesis.json`) |
+| Founder PRO-21 address | `kvncan2jek0zq72e3zadckaf2a7ssxx3gz2hwkefdz0czgexw767gcph2nfvcdag` (locked in `mainnet/genesis.json`) |
+| Treasury PRO-21 address | `kvncy28vyfjt70w255k955dc0hye2j7tpvqamkfxqa9h33gwynjycvuz9czgmdag` (locked in `mainnet/genesis.json`) |
 | Bootstrap seeds (address + 32-byte public key, count 1..=20, recommend 3–5) | **5 bootstrap seeds locked** in `mainnet/genesis_validators.toml` (`stake = 0`) |
-| Mainnet network tag `1-<16 hex chars>` | **`1-9b919beb41437b4e`** (ceremony executed 2026-11-17; bundle `/tmp/kovanica-mainnet-genesis.tar.gz` sha256 `d0ac07ba0bbe7fff87f3a7713a19239ceebb201944b4984d579a1f5f60edd7bf`) |
+| Mainnet network tag `1-<16 hex chars>` | **`1-9b919beb41437b4e`** (owner-custody re-genesis 2026-12-03; bundle `kovanica-chain1-genesis.tar.gz` sha256 `d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`) |
 | DNS A/AAAA for `mainnet.kovanica.online` | **Verified grey-cloud + TCP `8000` OPEN** (2026-11-25 live DNS/TCP probe) |
 | Extra seed DNS names | **None** (single primary bootnode `mainnet.kovanica.online:8000`; confirmed Toni 2026-11-25) |
 | Public RPC hostname | **`rpc.kovanica.online`** (confirmed Toni 2026-11-25) |

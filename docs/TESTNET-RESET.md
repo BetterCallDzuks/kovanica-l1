@@ -89,14 +89,14 @@ this repository and shipped twice:
 
 kovanica-testnet (chain ID 2) (the canonical hybrid public testnet) is the target network; chain ID 4
 (`testnet/chain4/`) is retired and its bundle is no longer a valid install
-target. The canonical `v0.3.0-node` release is published on
-`BetterCallDzuks/kovanica-l1` (tag `v0.3.0-node`, commit `04d8984`) with the
+target. The canonical `v1.0.3-node` release is published on
+`BetterCallDzuks/kovanica-l1` (tag `v1.0.3-node`, commit `308b765`) with the
 following verified checksums:
 
 - **Network tag:** `2-cacc3b6fc60b798b`
-- `kovanica-testnet-genesis.tar.gz` — `5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`
-- `kovanica-node-x86_64-linux.tar.gz` — `2884581ec663da35ce5481292f8ad20ca6fa787df907e1468eb9479f52e59cf8`
-- `kovanica-node-aarch64-linux.tar.gz` — `ee32f7d43ec3ef3a1b12e971a4536edde52e71ab4549fe3eee115893565a5458`
+- `kovanica-testnet-genesis.tar.gz` — `ca285b3fdcf764586e77ad1e26f65d9759e380a63f0d100e34e1332dc2acc9f9`
+- `kovanica-node-x86_64-linux.tar.gz` — `b1f608a776c424cb492be85e52e3a8d84fe673e73e51de709703f200ebf66d63`
+- `kovanica-node-aarch64-linux.tar.gz` — `62b14e1d9f84e27e47424381348f7a9d1063722c97e965ebc7bf5a2f64963f3f`
 
 Do not invent another host for it, and do not re-generate the files.
 
