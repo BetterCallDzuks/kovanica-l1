@@ -174,9 +174,10 @@ $$\text{TOTAL\_SUPPLY} = \text{PREMINE } (0.2\text{M}) + \text{TREASURY } (8\tex
 ## 6. Repository & Build Pinning
 
 - **Repository:** `https://github.com/BetterCallDzuks/kovanica-l1`
-- **Branch / Pinned Commit:** `main` @ `7889fdf` (post-Waves A–D, Balanced Fixed Fees, KVP-106 `kovanica-rwa`, `kovanica-scheduler`, multi-chain `kovanica-bridge`, real `p256` 0.14 ECDSA & `fips204` 0.4 ML-DSA-65, full P0/P1/P2/P3 security hardening suite, locked Mainnet $T_0$ / `rpc.kovanica.online` / `seed1` PeerId; `GAS/CONTRACT/SIZE_LIMITS/SLASHING_ACTIVE_FROM_ROUND = 0`)
+- **Branch / Pinned Commit:** `main` @ `v1.0.3-node` (`308b765`, post-owner-custody re-genesis, Snapshot v2 `KVSNSP02`, genesis contract safety gates, full security audit Tracks 4–8, Balanced Fixed Fees, KVP-106 `kovanica-rwa`, `kovanica-scheduler`, multi-chain `kovanica-bridge`, real `p256` 0.14 ECDSA & `fips204` 0.4 ML-DSA-65; `GAS/CONTRACT/SIZE_LIMITS/SLASHING_ACTIVE_FROM_ROUND = 0`)
 - **Automated Auditor Dossier Packager:** `bash scripts/package-audit-dossier.sh` (`#315`, produces `target/audit-package/kovanica-audit-dossier-<sha>.tar.gz` with embedded `scripts/auditor-reproduce.sh`)
-- **Testnet Genesis Bundle:** `kovanica-testnet-genesis.tar.gz` (`#283`/`#287`/`#308`, `sha256: a2c5ed9213a25cd3ed2ca99a1db80dc8d9403856d27e0f84916d3e253ddaebee` / refreshed release bundle `sha256: 5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`, network tag `2-cacc3b6fc60b798b`)
+- **Testnet Genesis Bundle:** `kovanica-testnet-genesis.tar.gz` (`v1.0.3-node` / `308b765`, `sha256: ca285b3fdcf764586e77ad1e26f65d9759e380a63f0d100e34e1332dc2acc9f9`, network tag `2-cacc3b6fc60b798b`)
+- **Mainnet Genesis Bundle:** `kovanica-chain1-genesis.tar.gz` (`v1.0.3-node` / `308b765`, `sha256: d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`, network tag `1-9b919beb41437b4e`)
 - **Build Instructions:**
   ```bash
   cargo build --workspace --release

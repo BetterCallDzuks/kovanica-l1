@@ -117,10 +117,10 @@ For mainnet DNS seed requirements, see [docs/SEED-DNS-AUDIT.md](SEED-DNS-AUDIT.m
 ### Binaries
 
 - seed hosts: `/usr/local/bin/kovanica-node`
-- published release (`v0.3.0-node`, commit `04d8984`):
-  - `kovanica-node-x86_64-linux.tar.gz` (`sha256: 2884581ec663da35ce5481292f8ad20ca6fa787df907e1468eb9479f52e59cf8`)
-  - `kovanica-node-aarch64-linux.tar.gz` (`sha256: ee32f7d43ec3ef3a1b12e971a4536edde52e71ab4549fe3eee115893565a5458`)
-  - `kovanica-testnet-genesis.tar.gz` (`sha256: 5857c83e1eb911bf30f890079e18370c5dc74986580303795fd2d173c2296377`, `expected-tag: 2-cacc3b6fc60b798b`)
+- published release (`v1.0.3-node`, commit `308b765`):
+  - `kovanica-node-x86_64-linux.tar.gz` (`sha256: b1f608a776c424cb492be85e52e3a8d84fe673e73e51de709703f200ebf66d63`)
+  - `kovanica-node-aarch64-linux.tar.gz` (`sha256: 62b14e1d9f84e27e47424381348f7a9d1063722c97e965ebc7bf5a2f64963f3f`)
+  - `kovanica-testnet-genesis.tar.gz` (`sha256: ca285b3fdcf764586e77ad1e26f65d9759e380a63f0d100e34e1332dc2acc9f9`, `expected-tag: 2-cacc3b6fc60b798b`)
 
 ### Data dirs
 

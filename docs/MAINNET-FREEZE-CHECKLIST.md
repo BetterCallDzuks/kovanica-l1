@@ -125,7 +125,7 @@ Verify that every parameter in the release binary matches the canonical mainnet 
 | Parameter | Mainnet Value | Invariant Expression | Source File | Status |
 |---|---|---|---|---|
 | **Chain ID** | `1` (`kovanica-mainnet`) | `CHAIN_ID == 1` | `crates/kovanica-params/src/lib.rs` | [x] |
-| **Network Tag** | `1-9b919beb41437b4e` | `<chain_id>-<16 hex genesis digest>` (`kovanica-mainnet-genesis.tar.gz` sha256 `75403dff7380c3066b479b80c8b7ae37b7df165fa2283a5cbf6fa4e2be554c2e`) | `mainnet/genesis.json` | [x] |
+| **Network Tag** | `1-9b919beb41437b4e` | `<chain_id>-<16 hex genesis digest>` (`kovanica-chain1-genesis.tar.gz` sha256 `d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`) | `mainnet/genesis.json` | [x] |
 | **Native Ticker** | **KVNC** | Decimals: `9` | `crates/kovanica-params/src/lib.rs` | [ ] |
 | **Address Format** | PRO-21 base32 | `kvnc` + 57 base32 chars + `dag` (64 chars) | `crates/kovanica-types/src/address.rs` | [ ] |
 | **Total Supply Ceiling** | `90,200,000 KVNC` | `90_200_000 * 10^9` atoms | `crates/kovanica-staking/src/lib.rs` | [ ] |
@@ -190,7 +190,7 @@ The genesis ceremony establishes the cryptographic trust root of the network and
       --founder-address kvnc1...dag \
       --output ./mainnet-genesis
   ```
-- [x] **Checksum Matching:** All bootstrap seed operators download genesis artifacts (`kovanica-mainnet-genesis.tar.gz`, `sha256: 75403dff7380c3066b479b80c8b7ae37b7df165fa2283a5cbf6fa4e2be554c2e`) and verify SHA-256 checksums:
+- [x] **Checksum Matching:** All bootstrap seed operators download genesis artifacts (`kovanica-chain1-genesis.tar.gz`, `sha256: d7bc791fd2496b325eff31a62f91ecf1e52c40c0789cc75fbd469f4a40066ebf`) and verify SHA-256 checksums:
   ```bash
   sha256sum -c SHA256SUMS
   ```
